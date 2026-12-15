@@ -1,38 +1,35 @@
-# Gold & silver signals: setup
+# Gold & silver signals: multi-agent version (no Claude usage)
 
-App: https://saradnagarkoti2000-ai.github.io/gold-signal-app/
+One file, `index.html`. It runs in any web browser and uses your own free AI keys.
 
-## 1. The app (phone or computer)
-Open the link above. On iPhone, open it in Safari and tap Share → Add to Home Screen.
-Under **More**, add your free AI keys (Gemini, Groq, OpenRouter) and an optional Twelve Data key.
+## 1. Get free keys (about 5 minutes)
+| Agent | Role in the team | Get a key |
+|---|---|---|
+| Google Gemini (required) | Searches the web for live data, and acts as the macro & news strategist | https://aistudio.google.com/apikey |
+| Groq (optional) | Technical analyst | https://console.groq.com/keys |
+| OpenRouter (optional) | Risk manager (free models only) | https://openrouter.ai/keys |
 
-## 2. The 24/7 cloud checker (works with your phone off)
-A free GitHub Actions job (`.github/workflows/checker.yml`) runs every 30 minutes, Monday to Friday, whenever the market is open. Each run:
-- gets prices from several sources: Twelve Data spot, Yahoo Finance gold and silver futures, Binance, and gold-api.com. The current price is cross-checked across the spot sources.
-- gets the US dollar index and the 10-year yield from Yahoo Finance.
-- searches the news, Fed outlook and events with Gemini or Groq, at most every 3 hours.
-- lets your AI agents vote, at most once an hour or whenever the rules' signal changes.
-- sends a **Telegram** message when gold or silver turns BUY or SELL.
-- saves its results to the `data` branch. The app shows them automatically.
+With all three agents, the majority vote decides. With no majority, the team says HOLD.
 
-### Add your keys as GitHub secrets (one time)
-In this repository: **Settings → Secrets and variables → Actions → New repository secret**. Add each one you have:
+## 2. Open the app
+- **Computer (best for 24/7):** double-click `index.html`, or drag it into Chrome, Edge or Firefox. Leave the tab open.
+- **Phone:** the file needs a web address. The easiest way is to drag `index.html` onto https://app.netlify.com/drop on a computer. You get a free link to open on your phone. GitHub Pages works too.
 
-| Name | Value |
-|---|---|
-| `GEMINI_KEY` | your Gemini API key |
-| `GROQ_KEY` | your Groq API key |
-| `OPENROUTER_KEY` | your OpenRouter API key |
-| `TWELVEDATA_KEY` | your Twelve Data API key (optional, adds true spot prices) |
-| `TELEGRAM_TOKEN` | your Telegram bot token |
-| `TELEGRAM_CHAT` | your Telegram chat ID |
+## 3. Set it up
+1. Tap **AI agents and your free API keys** and paste your keys. Each agent shows "Connected" and picks a model automatically.
+2. Optional, phone alerts: in Telegram, message **@BotFather**, send `/newbot` and copy the token. Send any message to your new bot, then tap **Find my chat ID** and then **Send test message**.
+3. Under **Alerts**, choose how often to check and tap **Start 24/7 mode**.
 
-Secrets are encrypted. They are never shown in the code, the logs or the app.
+## Pro features
 
-### Start it
-**Actions** tab → **24/7 signal checker** → **Run workflow**. After that it runs on its own. In the app, **More → 24/7 cloud checker** shows when it last ran.
+- **Chart** (Signal tab): daily candles with the 20- and 50-day averages, support and resistance, and your entry, stop, target, average cost and price alerts drawn as lines. Tap or drag on it to see each day's prices. Switch between 1, 3 and 6 months.
+- **Trades tab**: log each buy and sell you make at your broker. The app works out what you hold, your average cost, open and closed profit, and your win rate. Export it as a CSV file. "My open position" and the AI agents use these holdings automatically.
+- **Signal track record** (Trades tab): every past BUY and SELL alert from the app and the cloud checker, whether it hit its target or stop, and how far the price has moved since.
+- **Price alerts** (Alerts tab): set "gold above 2,800" or "silver below 30". The app checks every 2 minutes while it is open and sounds the alarm and sends Telegram once the price crosses.
+- **Morning brief**: the cloud checker sends a Telegram summary each weekday after 06:00 UTC with prices, signals, key levels, upcoming events and the agents' votes.
 
-### Good to know
-- GitHub may start a scheduled run a few minutes late. That's normal.
-- The checker skips runs while the market is closed (Friday 22:00 to Sunday 23:00 UTC).
-- Not financial advice. Always use the stop-loss.
+## Good to know
+- Your keys are stored only in that browser, on that device. Never share the file after you've added keys to it. The keys are saved in the browser, not in the file, so the file itself is safe to share.
+- Free tiers have daily limits. Each check is 1 search by Gemini plus 1 call per agent. Checking every 1 hour stays well within the free limits.
+- The page must stay open for checks, the alarm and Telegram alerts to work. A computer left on with the tab open is the most reliable setup.
+- Not financial advice. Always set the stop-loss.

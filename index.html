@@ -102,6 +102,14 @@ section{box-shadow:0 1px 0 #ffffff08 inset}
 .themes svg{width:18px;height:18px}
 @media(prefers-reduced-motion:reduce){.tab{animation:none}#refresh:disabled svg{animation:none}}
 
+.chart{position:relative;touch-action:pan-y;user-select:none;-webkit-user-select:none}.chart svg{display:block;width:100%}
+.chart .tip{position:absolute;top:4px;pointer-events:none;background:var(--field);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:13px;line-height:1.35;white-space:nowrap}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute);margin-top:8px}.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.seg.sm button{min-height:36px;padding:0 12px;font-size:14px}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.hd h2{margin:0}
+.tl{list-style:none;padding:0;margin:8px 0 0}.tl li{display:flex;gap:10px;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding:10px 0}
+.tl li button{background:none;color:var(--mute);min-height:36px;padding:0 8px;border:1px solid var(--line)}
+.pill{display:inline-block;border-radius:6px;padding:1px 7px;font-size:12px;font-weight:700;color:#0b1433}
 </style></head><body>
 <header class="app">
   <div class="bar">
@@ -116,8 +124,11 @@ section{box-shadow:0 1px 0 #ffffff08 inset}
 <p id="status" class="mute status">Prices and technicals come from public exchange data. AI agents add news, the Fed, the dollar and yields.</p>
 <div class="tab" data-tab="home">
 <div class="hero" id="hero"></div>
+<section><div class="hd"><h2>Chart</h2><div class="seg sm" id="rng"><button data-r="22">1M</button><button data-r="66">3M</button><button data-r="132">6M</button></div></div>
+<div class="chart" id="chart"></div><div class="legend" id="legend"></div></section>
 <section><h2>Trade plan (1:1, no margin)</h2><div id="plan"></div></section>
 <section><h2>My open position</h2>
+  <p class="mute" style="margin-top:-6px">Leave blank to use your holdings from the Trades tab.</p>
   <div class="form">
     <div><label for="pEntry">Entry price (USD/oz)</label><input id="pEntry" inputmode="decimal"></div>
     <div><label for="pQty">Ounces held</label><input id="pQty" inputmode="decimal"></div>
@@ -131,9 +142,6 @@ section{box-shadow:0 1px 0 #ffffff08 inset}
 <div class="tab" data-tab="team" hidden>
 <section><h2>AI agents team</h2><div id="ai"></div>
 <p style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0 0"><button id="aiBtn">Ask the agents</button><span id="aiStatus" class="mute"></span></p></section>
-<section><h2>Headlines</h2><ul class="news" id="news"></ul></section>
-</div>
-<div class="tab" data-tab="ask" hidden>
 <section><h2>Ask the AI</h2>
 <div id="chat"></div>
 <form id="chatF">
@@ -142,6 +150,23 @@ section{box-shadow:0 1px 0 #ffffff08 inset}
 <label class="chk"><input type="checkbox" id="chatWeb"> Search the web for this answer (Gemini, slower)</label>
 <button id="chatSend" type="submit">Ask</button></form>
 <p class="mute">The AI sees the same market data, the signals, your settings and your open position.</p></section>
+<section><h2>Headlines</h2><ul class="news" id="news"></ul></section>
+</div>
+<div class="tab" data-tab="trades" hidden>
+<section><h2>My holdings</h2><div id="hold"></div></section>
+<section><h2>Log a trade</h2>
+<p class="mute" style="margin-top:-6px">Record each buy and sell you make at your broker. The app works out your average cost, profit and win rate, and the AI uses your holdings.</p>
+<form id="trF"><div class="form">
+  <div><label for="tMetal">Metal</label><select id="tMetal"><option value="gold">Gold</option><option value="silver">Silver</option></select></div>
+  <div><label for="tSide">Action</label><select id="tSide"><option value="buy">Buy</option><option value="sell">Sell</option></select></div>
+  <div><label for="tPrice">Price (USD/oz)</label><input id="tPrice" inputmode="decimal" required></div>
+  <div><label for="tOz">Ounces</label><input id="tOz" inputmode="decimal" required></div>
+  <div><label for="tFee">Fees (USD)</label><input id="tFee" inputmode="decimal" value="0"></div>
+  <div><label for="tDate">Date</label><input id="tDate" type="date"></div>
+</div><label for="tNote" style="margin-top:8px">Note (optional)</label><input id="tNote" maxlength="120" placeholder="e.g. bought the dip at support">
+<p style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:12px 0 0"><button type="submit">Save trade</button><span id="trSt" class="mute"></span></p></form></section>
+<section><div class="hd"><h2>Trade history</h2><button id="csv" style="background:none;border:1px solid var(--line);color:var(--ink);min-height:36px">Export CSV</button></div><ul class="tl" id="trList"></ul></section>
+<section><h2>Signal track record</h2><p class="mute" style="margin-top:-6px">How past BUY and SELL alerts have played out, judged against the price now and the stop and target given at the time.</p><div id="track"></div></section>
 </div>
 <div class="tab" data-tab="alerts" hidden>
 <section><h2>Alerts</h2>
@@ -155,6 +180,14 @@ section{box-shadow:0 1px 0 #ffffff08 inset}
 <p class="mute">24/7 mode keeps running while this page stays open: leave it open in a computer browser tab, or keep your phone screen on. Checks pause while the market is closed. Telegram alerts are sent by this page, so they also need it to stay open, for example on a computer.</p>
 <p id="aStore" class="mute"></p>
 <ul class="log" id="aLog"></ul></section>
+<section><h2>Price alerts</h2>
+<p class="mute" style="margin-top:-6px">Get the alarm (and Telegram) when a price crosses your level. Checked every 2 minutes while the app is open. Each alert fires once, then shows as triggered.</p>
+<form id="lvF"><div class="form">
+  <div><label for="lMetal">Metal</label><select id="lMetal"><option value="gold">Gold</option><option value="silver">Silver</option></select></div>
+  <div><label for="lDir">When price goes</label><select id="lDir"><option value="above">Above</option><option value="below">Below</option></select></div>
+  <div><label for="lPrice">Price (USD/oz)</label><input id="lPrice" inputmode="decimal" required></div>
+</div><p style="margin:12px 0 0"><button type="submit">Add price alert</button></p></form>
+<ul class="tl" id="lvList"></ul></section>
 </div>
 <div class="tab" data-tab="more" hidden>
 <section><h2>Appearance</h2>
@@ -201,7 +234,7 @@ section{box-shadow:0 1px 0 #ffffff08 inset}
 <p class="mute">Not financial advice. Signals are probabilities, not certainties. Always set the stop-loss.</p></section>
 </div>
 </main>
-<nav class="tabs" aria-label="Sections"><button data-go="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg><span>Signal</span></button><button data-go="team"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.2c2.9.4 5 2.8 5 5.8"/></svg><span>AI team</span></button><button data-go="ask"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Ask</span></button><button data-go="alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0112 0v5l2 2H4z"/><path d="M10 20a2 2 0 004 0"/></svg><span>Alerts</span><i class=badge id=alertBadge hidden></i></button><button data-go="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><span>More</span></button></nav>
+<nav class="tabs" aria-label="Sections"><button data-go="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg><span>Signal</span></button><button data-go="team"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.2c2.9.4 5 2.8 5 5.8"/></svg><span>AI team</span></button><button data-go="trades"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h12l4 4v12H4z"/><path d="M8 12h8M8 16h5M8 8h4"/></svg><span>Trades</span></button><button data-go="alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0112 0v5l2 2H4z"/><path d="M10 20a2 2 0 004 0"/></svg><span>Alerts</span><i class=badge id=alertBadge hidden></i></button><button data-go="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><span>More</span></button></nav>
 
 <script>
 {
@@ -212,7 +245,7 @@ etfFlows:"inflow",centralBanks:"buying",
 events:[],news:[{title:"Gold firms as dollar slips ahead of Fed decision",source:"Sample",url:"",metal:"gold",sentiment:1},{title:"Silver gains on industrial demand outlook",source:"Sample",url:"",metal:"silver",sentiment:1},{title:"Treasury yields edge lower after soft data",source:"Sample",url:"",metal:"macro",sentiment:1}],sources:[]};
 
 const KEY="metals-signal-agents-v1";
-let S={metal:"gold",data:SAMPLE,sample:true,fetchedAt:null,ai:null,alertState:{},keys:{gemini:"",groq:"",openrouter:""},models:{gemini:"",groq:"",openrouter:""},tg:{tok:"",chat:""},td:"",cloud:true,always:false,every:1,sound:true,localLog:[],set:{acc:10000,risk:1,buy:30,sell:-30,mode:"ai"},pos:{gold:{e:"",q:""},silver:{e:"",q:""}}};
+let S={metal:"gold",data:SAMPLE,sample:true,fetchedAt:null,ai:null,alertState:{},keys:{gemini:"",groq:"",openrouter:""},models:{gemini:"",groq:"",openrouter:""},tg:{tok:"",chat:""},td:"",cloud:true,always:false,every:1,sound:true,localLog:[],set:{acc:10000,risk:1,buy:30,sell:-30,mode:"ai"},pos:{gold:{e:"",q:""},silver:{e:"",q:""}},trades:[],levels:[],range:66,cloudHist:[]};
 try{const s=JSON.parse(localStorage.getItem(KEY)||"null");if(s&&s.data)S={...S,...s,set:{...S.set,...s.set},pos:{...S.pos,...s.pos},keys:{...S.keys,...s.keys},models:{...S.models,...s.models},tg:{...S.tg,...s.tg}}}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 
@@ -236,6 +269,7 @@ function clean(d){
     if(p)for(const f of ["sma20","sma50","sma200","support","resistance","high52w","low52w"])if(o[f]!=null&&Math.abs(o[f]/p-1)>0.6)o[f]=null;
     if(p&&o.atr14!=null&&(o.atr14<=0||o.atr14>p*0.15))o.atr14=null;
     if(o.rsi14!=null&&(o.rsi14<0||o.rsi14>100))o.rsi14=null;
+    if(Array.isArray(s.candles))o.candles=s.candles.filter(r=>Array.isArray(r)&&r.length===5&&r.slice(1).every(x=>typeof x==="number"&&x>0)).slice(-190);
     out[m]=o;
   }
   const tr=t=>["up","down","flat"].includes(t)?t:null;
@@ -365,8 +399,9 @@ function combine(A){
 
 /* ---------- position advice ---------- */
 function posAdvice(A){
-  const P=S.pos[A.metal],e=num(P.e),q=num(P.q);
-  if(!e||!q)return '<p class="mute">Enter your entry price and ounces to get advice on holding, moving the stop, or taking profit.</p>';
+  const P=S.pos[A.metal];let e=num(P.e),q=num(P.q),fromJ="";
+  if(!e||!q){const H=holdings(A.metal);if(H.qty>0){e=H.avg;q=H.qty;fromJ=`<p class="mute">From your trade journal: ${fmt(q,A.metal==="gold"?3:1)} oz at an average ${fmt(e,dp(A.metal))}.</p>`}}
+  if(!e||!q)return '<p class="mute">Log a buy in the Trades tab, or enter your entry price and ounces, to get advice on holding, moving the stop, or taking profit.</p>';
   const p=A.m.price,atr=A.R.atr,r=(p-e)/atr,pl=(p-e)*q,d=dp(A.metal);
   let head,col,tips=[];
   if(A.raw==="SELL"){head="EXIT";col="var(--sell)";tips.push("The signal has turned to SELL. Close the position, or at least tighten the stop to just below today's low.")}
@@ -376,7 +411,7 @@ function posAdvice(A){
   else {head="HOLD";col="var(--hold)";tips.push(`Keep the stop at ${fmt(e-A.k*atr,d)}, which is ${A.k} ATR below your entry.`)}
   if(A.T.soon&&r>1)tips.push(`${A.T.soon.name} is close. Consider locking in some profit first.`);
   if(A.T.fridayLate&&r<0)tips.push("Weekend ahead: a losing position held over the weekend carries gap risk.");
-  return `<p class="big" style="font-size:30px;color:${col}">${head}</p>
+  return `${fromJ}<p class="big" style="font-size:30px;color:${col}">${head}</p>
   <div class="grid" style="margin-top:10px"><div class="kv"><b style="color:${pl>=0?"var(--buy)":"var(--sell)"}">${pl>=0?"+":""}${fmt(pl,2)}</b><span>P/L, USD</span></div>
   <div class="kv"><b>${r>=0?"+":""}${r.toFixed(2)}</b><span>Move in ATR units</span></div></div><ul>${tips.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>`;
 }
@@ -407,7 +442,7 @@ function render(){
   <p class="mute">You risk ${fmt(A.riskAmt,0)} USD${A.riskMult<1?` (cut to ${A.riskMult*100}% because of ${[A.R.vol?"high volatility":"",A.T.week?"a big event this week":""].filter(Boolean).join(" and ")})`:""}. The position never exceeds your cash, so it can't be closed out automatically. ${sellTxt?"At 1:1, SELL means close your gold or silver. Only go short if your broker allows it without leverage.":""} ${A.R.atrEst?"ATR is estimated.":""}</p>`;
 
   $("posOut").innerHTML=posAdvice(A);
-  renderAI();
+  renderAI();drawChart(A);renderPro();
   $("pEntry").value=S.pos[S.metal].e;$("pQty").value=S.pos[S.metal].q;
 
   $("wnote").textContent=`Weights shift with the regime. ${A.R.kind==="range"?"Sideways: RSI, stretch and price levels count most.":"Trending: trend and momentum count most."} Grey rows have no data.`;
@@ -437,11 +472,12 @@ function render(){
 }
 
 /* ---------- AI analyst ---------- */
+const lean=D=>{const o={...D};for(const m of ["gold","silver"])if(o[m]){o[m]={...o[m]};delete o[m].candles}return o};
 function ctx(){
   const an={};for(const m of ["gold","silver"]){const A=analyse(m);if(A)an[m]={rulesSignal:A.act,rawSignal:A.raw,score:Math.round(A.score),regime:A.R.kind+(A.R.vol?" volatile":""),atr:A.R.atr,notes:A.notes,plan:{entry:A.entry,entryType:A.etype,stop:A.stop,target:A.target,ounces:A.units}}}
   const T=timeCtx(S.data);
-  return JSON.stringify({now:new Date().toString(),session:T.session,marketClosed:T.closed,dataIsSample:S.sample,market:S.data,rulesEngine:an,
-    trader:{leverage:"1:1, no margin",accountUSD:S.set.acc,riskPerTradePct:S.set.risk,openPositions:S.pos}});
+  return JSON.stringify({now:new Date().toString(),session:T.session,marketClosed:T.closed,dataIsSample:S.sample,market:lean(S.data),rulesEngine:an,
+    trader:{leverage:"1:1, no margin",accountUSD:S.set.acc,riskPerTradePct:S.set.risk,openPositions:S.pos,tradeJournal:{gold:holdings("gold"),silver:holdings("silver")}}});
 }
 function renderAI(){
   const ai=S.ai&&S.ai[S.metal],el=$("ai");
@@ -534,12 +570,12 @@ async function checkAlerts(){
   for(const m in sig){
     const prev=S.alertState[m]&&S.alertState[m].signal,cur=sig[m].signal;
     if(prev===cur)continue;
-    const ev={metal:m,from:prev||"none",to:cur,price:sig[m].price,score:sig[m].score,rules:sig[m].rules,ai:sig[m].ai,why:sig[m].why,at:now,source:"page"};
+    const An=analyse(m),ev={metal:m,from:prev||"none",to:cur,price:sig[m].price,score:sig[m].score,rules:sig[m].rules,ai:sig[m].ai,why:sig[m].why,at:now,source:"page",stop:An&&An.stop,target:An&&An.target};
     S.alertState[m]={signal:cur,price:sig[m].price,at:now};
     if(cur!=="HOLD")fired.push(ev);
     if(cur!=="HOLD"||prev==="BUY"||prev==="SELL"){
       if(db){try{await db.doc("alertlog/"+Date.now()+"-"+m).set(ev)}catch(e){}}
-      else{S.localLog.unshift(ev);S.localLog=S.localLog.slice(0,30);renderLog(S.localLog)}
+      else{S.localLog.unshift(ev);S.localLog=S.localLog.slice(0,60);renderLog(S.localLog)}
     }
   }
   save();
@@ -715,9 +751,9 @@ $("tgFind").onclick=async()=>{const st=$("tgSt");if(!S.tg.tok){st.textContent="A
   }catch(e){st.textContent="Could not read it automatically ("+e.message+"). Open api.telegram.org/bot<token>/getUpdates in your browser and copy the chat id."}};
 /* ---------- market data from public exchange APIs (no key, no AI) ---------- */
 async function getJSON(u){const r=await fetch(u);if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}
-const binK=j=>(Array.isArray(j)?j:[]).map(r=>({o:+r[1],h:+r[2],l:+r[3],c:+r[4]}));
-const bybK=j=>((j&&j.result&&j.result.list)||[]).slice().reverse().map(r=>({o:+r[1],h:+r[2],l:+r[3],c:+r[4]}));
-const tdK=sym=>getJSON(`https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(sym)}&interval=1day&outputsize=400&apikey=${encodeURIComponent(S.td)}`).then(j=>{if(!j.values)throw new Error(j.message||"no data");return j.values.slice().reverse().map(v=>({o:+v.open,h:+v.high,l:+v.low,c:+v.close}))});
+const binK=j=>(Array.isArray(j)?j:[]).map(r=>({t:+r[0],o:+r[1],h:+r[2],l:+r[3],c:+r[4]}));
+const bybK=j=>((j&&j.result&&j.result.list)||[]).slice().reverse().map(r=>({t:+r[0],o:+r[1],h:+r[2],l:+r[3],c:+r[4]}));
+const tdK=sym=>getJSON(`https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(sym)}&interval=1day&outputsize=400&apikey=${encodeURIComponent(S.td)}`).then(j=>{if(!j.values)throw new Error(j.message||"no data");return j.values.slice().reverse().map(v=>({t:Date.parse(v.datetime+"T00:00:00Z"),o:+v.open,h:+v.high,l:+v.low,c:+v.close}))});
 const MSRC={
   gold:[["Twelve Data XAU/USD spot","https://twelvedata.com",()=>S.td?tdK("XAU/USD"):Promise.reject(new Error("no key"))],["Binance XAUUSDT futures","https://www.binance.com/en/futures/XAUUSDT",()=>getJSON("https://fapi.binance.com/fapi/v1/klines?symbol=XAUUSDT&interval=1d&limit=400").then(binK)],
         ["Binance PAXG (gold-backed token)","https://www.binance.com/en/trade/PAXG_USDT",()=>getJSON("https://data-api.binance.vision/api/v3/klines?symbol=PAXGUSDT&interval=1d&limit=400").then(binK)],
@@ -734,7 +770,8 @@ function tech(k){
   const y=k.slice(-252),m=k.slice(-20);
   return {price:last,chg1w_pct:n>5?(last/c[n-6]-1)*100:null,chg1m_pct:n>21?(last/c[n-22]-1)*100:null,sma20:sma(20),sma50:sma(50),sma200:sma(200),
     rsi14:l===0?100:100-100/(1+g/l),atr14:atr,high52w:Math.max(...y.map(x=>x.h)),low52w:Math.min(...y.map(x=>x.l)),
-    support:Math.min(...m.map(x=>x.l)),resistance:Math.max(...m.map(x=>x.h))};
+    support:Math.min(...m.map(x=>x.l)),resistance:Math.max(...m.map(x=>x.h)),
+    candles:k.slice(-190).map(x=>[x.t||0,+x.o.toPrecision(6),+x.h.toPrecision(6),+x.l.toPrecision(6),+x.c.toPrecision(6)])};
 }
 async function fetchMarket(){
   const out={sources:[]},errs=[];
@@ -769,6 +806,7 @@ async function refresh(){
     const aiNote=ai.status==="fulfilled"?"":` Prices and technicals are live; news and macro are missing (${ai.reason&&ai.reason.message}).`;
     S.data=d;S.sample=false;S.fetchedAt=new Date().toISOString();save();render();
     st.textContent=`Updated ${new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}.${aiNote||" Refresh before each trade."}`;
+    checkLevels({gold:S.data.gold.price,silver:S.data.silver.price});
     if(agents().length)await runAI();checkAlerts();
   }catch(e){
     st.innerHTML=`<span class="err">${e&&e.code==="rate_limited"?"Too many requests. Wait a few minutes.":e&&e.code==="not_granted"?"Permission was not given for live data.":esc(e&&e.message||"Fetch failed.")}</span>`;
@@ -802,6 +840,159 @@ const setIn=()=>{S.set={acc:num($("sAcc").value)||10000,risk:Math.min(10,num($("
 for(const id of ["sAcc","sRisk","sBuy","sSell","sMode"])$(id).onchange=setIn;
 $("manual").addEventListener("change",e=>{const f=e.target.dataset.f;if(!f)return;S.data[S.metal][f]=num(e.target.value);S.data.asOf=new Date().toISOString();save();render()});
 
+/* ---------- pro: chart ---------- */
+function sampleCandles(m){
+  const p=m.price,a=m.atr14||p*.012,n=190,out=[];let x=m.sma200||p*.92,seed=metalSeed(S.metal);
+  const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647-.5};
+  const day=864e5,t0=Date.now()-n*day;
+  for(let i=0;i<n;i++){const tgt=p*(.9+.1*i/n),o=x;x=x+(tgt-x)*.04+rnd()*a*1.4;if(i===n-1)x=p;
+    const h=Math.max(o,x)+Math.abs(rnd())*a*.6,l=Math.min(o,x)-Math.abs(rnd())*a*.6;out.push([t0+i*day,o,h,l,x])}
+  return out;
+}
+const metalSeed=m=>m==="gold"?12345:67890;
+function drawChart(A){
+  const box=$("chart"),m=S.data[S.metal]||{},d=dp(S.metal);
+  document.querySelectorAll("#rng button").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.r===S.range));
+  let all=m.candles&&m.candles.length>20?m.candles:null,fake=false;
+  if(!all){if(S.sample&&m.price){all=sampleCandles(m);fake=true}else{box.innerHTML='<p class="mute">The chart appears after live data loads.</p>';$("legend").innerHTML="";return}}
+  const W=Math.max(280,box.clientWidth||340),H=Math.round(Math.min(320,Math.max(220,W*.62))),pr=46,pt=8,pb=20;
+  const n=Math.min(S.range,all.length),k=all.slice(-n),off=all.length-n;
+  const smaAt=(p,i)=>{const j=off+i;if(j+1<p)return null;let s=0;for(let q=j-p+1;q<=j;q++)s+=all[q][4];return s/p};
+  const s20=k.map((_,i)=>smaAt(20,i)),s50=k.map((_,i)=>smaAt(50,i));
+  const lv=[];const add=(v,c,lab,dash)=>{if(v!=null&&isFinite(v))lv.push({v,c,lab,dash})};
+  add(m.support,"var(--mute)","Support","4 4");add(m.resistance,"var(--mute)","Resist.","4 4");
+  if(A){const sell=A.final==="SELL";if(!sell)add(A.entry,"var(--hold)","Entry","");add(A.stop,"var(--sell)","Stop","6 3");if(!sell)add(A.target,"var(--buy)","Target","6 3")}
+  const P=S.pos[S.metal];let pe=num(P.e);if(!pe){const H=holdings(S.metal);if(H.qty>0)pe=H.avg}add(pe,"#8fa0ff","My avg","2 3");
+  for(const L of S.levels)if(L.metal===S.metal&&L.on)add(L.price,"#c79bff","Alert","1 3");
+  let lo=Math.min(...k.map(r=>r[3])),hi=Math.max(...k.map(r=>r[2]));
+  for(const L of lv)if(L.v>lo-(hi-lo)*.35&&L.v<hi+(hi-lo)*.35){lo=Math.min(lo,L.v);hi=Math.max(hi,L.v)}
+  const pad=(hi-lo)*.06||1;lo-=pad;hi+=pad;
+  const cw=(W-pr)/n,X=i=>i*cw+cw/2,Y=v=>pt+(hi-v)/(hi-lo)*(H-pt-pb);
+  const line=(arr,c)=>{let dd="";arr.forEach((v,i)=>{if(v!=null)dd+=(dd?"L":"M")+X(i).toFixed(1)+" "+Y(v).toFixed(1)});return dd?`<path d="${dd}" fill="none" stroke="${c}" stroke-width="1.6"/>`:""};
+  let g="";
+  for(let q=0;q<=4;q++){const v=lo+(hi-lo)*q/4,y=Y(v);g+=`<line x1="0" x2="${W-pr}" y1="${y}" y2="${y}" stroke="var(--line)" stroke-width=".6"/><text x="${W-pr+4}" y="${y+4}" font-size="10" fill="var(--mute)">${fmt(v,S.metal==="gold"?0:2)}</text>`}
+  const bw=Math.max(1,cw*.62);
+  k.forEach((r,i)=>{const up=r[4]>=r[1],c=up?"var(--buy)":"var(--sell)",x=X(i);
+    g+=`<line x1="${x}" x2="${x}" y1="${Y(r[2])}" y2="${Y(r[3])}" stroke="${c}" stroke-width="1"/><rect x="${x-bw/2}" y="${Math.min(Y(r[1]),Y(r[4]))}" width="${bw}" height="${Math.max(1,Math.abs(Y(r[1])-Y(r[4])))}" fill="${c}"/>`});
+  g+=line(s20,"#f29a4a")+line(s50,"#8fa0ff");
+  const vis=lv.filter(L=>L.v>=lo&&L.v<=hi).sort((a,b)=>b.v-a.v);let prev=-99;
+  for(const L of vis){L.y=Y(L.v);L.ly=Math.max(L.y,prev+17);prev=L.ly}
+  const over=prev-(H-pb-8);if(over>0)for(const L of vis)L.ly-=over;
+  for(const L of vis){const y=L.y,ly=L.ly;
+    g+=`<line x1="0" x2="${W-pr}" y1="${y}" y2="${y}" stroke="${L.c}" stroke-width="1.2" ${L.dash?`stroke-dasharray="${L.dash}"`:""}/><rect x="${W-pr+1}" y="${ly-8}" width="${pr-1}" height="16" rx="3" fill="${L.c}"/><text x="${W-pr+4}" y="${ly+4}" font-size="10" font-weight="700" fill="#0b1433">${esc(L.lab)}</text>`}
+  const ts=k.map(r=>r[0]);if(ts[0]){const step=Math.max(1,Math.round(n/4));for(let i=step;i<n;i+=step)g+=`<text x="${X(i)}" y="${H-5}" font-size="10" fill="var(--mute)" text-anchor="middle">${new Date(ts[i]).toLocaleDateString(undefined,{day:"numeric",month:"short"})}</text>`}
+  const last=k[n-1][4];g+=`<line x1="0" x2="${W-pr}" y1="${Y(last)}" y2="${Y(last)}" stroke="var(--ink)" stroke-width=".5" stroke-dasharray="1 3"/>`;
+  box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="${S.metal} daily candles, last ${n} days">${g}<line id="cx" y1="${pt}" y2="${H-pb}" stroke="var(--ink)" stroke-width=".8" visibility="hidden"/></svg><div class="tip" id="ctip" hidden></div>${fake?'<span class="sample" style="position:absolute;left:6px;top:6px">Sample chart</span>':""}`;
+  $("legend").innerHTML=`<span><i style="background:#f29a4a"></i>20-day avg</span><span><i style="background:#8fa0ff"></i>50-day avg</span>`+lv.map(L=>`<span><i style="background:${L.c}"></i>${L.lab} ${fmt(L.v,d)}</span>`).join("");
+  const svg=box.querySelector("svg"),cx=$("cx"),tip=$("ctip");
+  const mv=e=>{const r=svg.getBoundingClientRect(),px=(e.clientX-r.left)*W/r.width,i=Math.max(0,Math.min(n-1,Math.floor(px/cw)));const c=k[i],x=X(i);
+    cx.setAttribute("x1",x);cx.setAttribute("x2",x);cx.setAttribute("visibility","visible");
+    const ch=i>0?(c[4]/k[i-1][4]-1)*100:null;
+    tip.innerHTML=`<b>${c[0]?new Date(c[0]).toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short"}):""}</b><br>O ${fmt(c[1],d)} H ${fmt(c[2],d)}<br>L ${fmt(c[3],d)} C <b>${fmt(c[4],d)}</b>${ch!=null?` <span style="color:${ch>=0?"var(--buy)":"var(--sell)"}">${ch>=0?"+":""}${ch.toFixed(2)}%</span>`:""}`;
+    tip.hidden=false;const tx=x*r.width/W;tip.style.left=(tx>r.width/2?Math.max(0,tx-tip.offsetWidth-10):tx+10)+"px"};
+  svg.onpointerdown=svg.onpointermove=mv;svg.onpointerleave=()=>{tip.hidden=true;cx.setAttribute("visibility","hidden")};
+}
+document.querySelectorAll("#rng button").forEach(b=>b.onclick=()=>{S.range=+b.dataset.r;save();drawChart(analyse(S.metal))});
+let rzT;try{new ResizeObserver(()=>{clearTimeout(rzT);rzT=setTimeout(()=>{if(!$("chart").closest(".tab").hidden){const A=analyse(S.metal);if(A)A.final=combine(A).final;drawChart(A)}},120)}).observe($("chart"))}catch(e){}
+
+/* ---------- pro: trade journal ---------- */
+function holdings(metal){
+  let qty=0,cost=0,real=0,fees=0,wins=0,closed=0,bad=false;
+  const list=S.trades.filter(t=>t.metal===metal).sort((a,b)=>a.at<b.at?-1:a.at>b.at?1:a.id-b.id);
+  for(const t of list){fees+=t.fee||0;
+    if(t.side==="buy"){qty+=t.oz;cost+=t.oz*t.price+(t.fee||0)}
+    else{const oz=Math.min(t.oz,qty);if(t.oz>qty+1e-9)bad=true;const avg=qty?cost/qty:0,pl=oz*(t.price-avg)-(t.fee||0);real+=pl;closed++;if(pl>0)wins++;cost-=oz*avg;qty-=oz}}
+  const p=S.sample?null:num(S.data[metal]&&S.data[metal].price),avg=qty>1e-9?cost/qty:null;
+  return {qty:qty>1e-9?+qty.toFixed(6):0,avg,invested:qty>1e-9?cost:0,price:p,value:p&&qty?p*qty:null,unrealized:p&&qty>1e-9?p*qty-cost:null,realized:real,fees,closedTrades:closed,wins,winRate:closed?wins/closed:null,oversold:bad};
+}
+const plc=v=>v==null?"":v>=0?"var(--buy)":"var(--sell)",sgn=(v,dd)=>v==null?"–":(v>=0?"+":"")+fmt(v,dd);
+function renderJournal(){
+  $("hold").innerHTML=["gold","silver"].map(m=>{const H=holdings(m),d=dp(m),nm=m==="gold"?"Gold":"Silver";
+    if(!H.qty&&!H.closedTrades)return `<p class="mute"><b style="color:var(--ink)">${nm}:</b> no trades logged.</p>`;
+    return `<p style="margin:10px 0 4px"><b>${nm}</b>${H.oversold?' <span class="err">· a sale is larger than what you held</span>':""}</p><div class="grid">
+    <div class="kv"><b>${fmt(H.qty,m==="gold"?3:1)} oz</b><span>Held</span></div>
+    <div class="kv"><b>${H.avg?fmt(H.avg,d):"–"}</b><span>Average cost</span></div>
+    <div class="kv"><b>${H.value!=null?fmt(H.value,0):"–"}</b><span>Value now, USD</span></div>
+    <div class="kv"><b style="color:${plc(H.unrealized)}">${sgn(H.unrealized,0)}</b><span>Open P/L${H.unrealized!=null&&H.invested?` (${sgn(H.unrealized/H.invested*100,1)}%)`:""}</span></div>
+    <div class="kv"><b style="color:${plc(H.realized)}">${sgn(H.realized,0)}</b><span>Closed P/L</span></div>
+    <div class="kv"><b>${H.winRate!=null?Math.round(H.winRate*100)+"%":"–"}</b><span>Win rate (${H.wins}/${H.closedTrades} sells)</span></div></div>`}).join("")
+    +(S.sample?'<p class="mute">Profit figures use live prices. Tap update to load them.</p>':"");
+  const L=S.trades.slice().sort((a,b)=>a.at<b.at?1:a.at>b.at?-1:b.id-a.id);
+  $("trList").innerHTML=L.length?L.map(t=>`<li><span><span class="pill" style="background:${t.side==="buy"?"var(--buybg)":"var(--sellbg)"}">${t.side.toUpperCase()}</span> <b>${fmt(t.oz,t.metal==="gold"?3:1)} oz ${t.metal}</b> at ${fmt(t.price,dp(t.metal))}
+    <br><small>${esc(new Date(t.at).toLocaleDateString(undefined,{dateStyle:"medium"}))}${t.fee?" · fee "+fmt(t.fee,2):""}${t.note?" · "+esc(t.note):""}</small></span><button data-del="${t.id}" aria-label="Delete trade">Delete</button></li>`).join(""):'<li class="mute">No trades yet.</li>';
+  $("trList").querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{if(!confirm("Delete this trade?"))return;S.trades=S.trades.filter(t=>t.id!==+b.dataset.del);save();render()});
+}
+function prefillTrade(){const m=$("tMetal").value,p=S.sample?null:num(S.data[m]&&S.data[m].price);if(p&&!$("tPrice").dataset.touched)$("tPrice").value=p.toFixed(dp(m))}
+$("tDate").value=new Date().toISOString().slice(0,10);
+$("tMetal").value=S.metal;$("tMetal").onchange=prefillTrade;$("tPrice").oninput=()=>{$("tPrice").dataset.touched=1};
+$("trF").addEventListener("submit",e=>{e.preventDefault();
+  const t={id:Date.now(),metal:$("tMetal").value,side:$("tSide").value,price:num($("tPrice").value),oz:num($("tOz").value),fee:num($("tFee").value)||0,at:($("tDate").value||new Date().toISOString().slice(0,10))+"T12:00:00Z",note:$("tNote").value.trim()};
+  if(!t.price||t.price<=0||!t.oz||t.oz<=0){$("trSt").innerHTML='<span class="err">Enter a price and ounces above zero.</span>';return}
+  if(t.side==="sell"&&t.oz>holdings(t.metal).qty+1e-9){$("trSt").innerHTML=`<span class="err">At 1:1 you can sell at most what you hold (${fmt(holdings(t.metal).qty,3)} oz).</span>`;return}
+  if(t.side==="buy"){const cash=S.set.acc-["gold","silver"].reduce((a,m)=>a+holdings(m).invested,0);if(t.oz*t.price>cash*1.001)$("trSt").textContent=`Saved. Note: this is more than your remaining cash in Settings (${fmt(cash,0)} USD).`;else $("trSt").textContent="Saved."}else $("trSt").textContent="Saved.";
+  S.trades.push(t);save();$("tOz").value="";$("tNote").value="";delete $("tPrice").dataset.touched;render()});
+$("csv").onclick=()=>{const rows=[["date","metal","action","price","ounces","fee","note"],...S.trades.map(t=>[t.at.slice(0,10),t.metal,t.side,t.price,t.oz,t.fee,t.note])];
+  const csv=rows.map(r=>r.map(x=>/[",\n]/.test(String(x??""))?`"${String(x).replace(/"/g,'""')}"`:x??"").join(",")).join("\n");
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download="metal-trades.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
+
+/* ---------- pro: signal track record ---------- */
+function trackRecord(){
+  const seen=new Set(),out=[];
+  for(const e of [...S.cloudHist.map(x=>({...x,source:"cloud"})),...S.localLog]){
+    if(!e||(e.to!=="BUY"&&e.to!=="SELL")||!num(e.price))continue;
+    const key=e.metal+e.to+Math.round(new Date(e.at)/36e5);if(seen.has(key))continue;seen.add(key);
+    const now=S.sample?null:num(S.data[e.metal]&&S.data[e.metal].price),p=num(e.price);
+    const ret=now?(e.to==="BUY"?now/p-1:p/now-1)*100:null;
+    let res=null;const c=(S.data[e.metal]&&S.data[e.metal].candles)||[],t0=new Date(e.at).getTime(),st=num(e.stop),tg=num(e.target);
+    if(st&&tg)for(const r of c){if(!r[0]||r[0]<t0-864e5+1)continue;
+      if(e.to==="BUY"){if(r[3]<=st){res="stop";break}if(r[2]>=tg){res="target";break}}
+      else{if(r[2]>=st){res="stop";break}if(r[3]<=tg){res="target";break}}}
+    out.push({...e,now,ret,res});
+  }
+  return out.sort((a,b)=>a.at<b.at?1:-1).slice(0,40);
+}
+function renderTrack(){
+  const L=trackRecord();
+  if(!L.length){$("track").innerHTML='<p class="mute">No BUY or SELL alerts yet. They are recorded automatically by this app and the 24/7 cloud checker.</p>';return}
+  const judged=L.filter(x=>x.res||(x.ret!=null&&Math.abs(x.ret)>=.1)),good=judged.filter(x=>x.res?x.res==="target":x.ret>0).length,avg=L.filter(x=>x.ret!=null);
+  $("track").innerHTML=`<div class="grid"><div class="kv"><b>${L.length}</b><span>Signals</span></div><div class="kv"><b>${judged.length?Math.round(good/judged.length*100)+"%":"–"}</b><span>Right so far</span></div>
+  <div class="kv"><b style="color:${plc(avg.length?avg.reduce((a,x)=>a+x.ret,0)/avg.length:null)}">${avg.length?sgn(avg.reduce((a,x)=>a+x.ret,0)/avg.length,2)+"%":"–"}</b><span>Average move in favour</span></div></div>
+  <ul class="tl">${L.map(x=>`<li><span><span class="pill" style="background:${x.to==="BUY"?"var(--buybg)":"var(--sellbg)"}">${x.to}</span> <b>${x.metal==="gold"?"Gold":"Silver"}</b> at ${fmt(num(x.price),dp(x.metal))}
+  <br><small>${esc(new Date(x.at).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"}))} · ${x.source==="cloud"?"cloud checker":"this app"}${x.res?` · <b style="color:${x.res==="target"?"var(--buy)":"var(--sell)"}">${x.res==="target"?"target hit":"stopped out"}</b>`:""}</small></span>
+  <b style="color:${plc(x.ret)};white-space:nowrap">${x.ret==null?"–":sgn(x.ret,2)+"%"}</b></li>`).join("")}</ul>
+  <p class="mute">"Right so far" counts a target hit, or a move of at least 0.1% in the signal's favour for trades still open; newer signals are left out. SELL counts as right when the price fell after it. Past results don't guarantee future ones.</p>`;
+}
+
+/* ---------- pro: price alerts ---------- */
+function renderLevels(){
+  $("lvList").innerHTML=S.levels.length?S.levels.slice().reverse().map(L=>`<li><span style="${L.on?"":"opacity:.55"}"><b>${L.metal==="gold"?"Gold":"Silver"} ${L.dir} ${fmt(L.price,dp(L.metal))}</b><br><small>${L.on?"Active":"Triggered "+esc(new Date(L.hit).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"}))}</small></span><button data-lv="${L.id}">${L.on?"Remove":"Clear"}</button></li>`).join(""):'<li class="mute">No price alerts.</li>';
+  $("lvList").querySelectorAll("[data-lv]").forEach(b=>b.onclick=()=>{S.levels=S.levels.filter(L=>L.id!==+b.dataset.lv);save();render()});
+}
+function checkLevels(px){
+  const hit=[];
+  for(const L of S.levels){if(!L.on)continue;const p=px[L.metal];if(!p)continue;
+    if(L.dir==="above"?p>=L.price:p<=L.price){L.on=false;L.hit=new Date().toISOString();hit.push({L,p})}}
+  if(!hit.length)return;save();
+  const txt=hit.map(({L,p})=>`${L.metal==="gold"?"Gold":"Silver"} is ${L.dir} ${fmt(L.price,dp(L.metal))}: now ${fmt(p,dp(L.metal))}`);
+  const b=$("alertBar");b.style.background="#c79bff";b.innerHTML=`<span>${txt.map(esc).join("<br>")}</span><button id="aDismiss">Stop alarm</button>`;b.hidden=false;$("aDismiss").onclick=()=>{b.hidden=true;stopAlarm()};
+  S.unseen=true;badge();alarm();tgSend("Price alert\n"+txt.join("\n"));render();
+}
+async function pollLevels(){
+  if(!S.levels.some(L=>L.on)||timeCtx(S.data).closed)return;
+  const need=[...new Set(S.levels.filter(L=>L.on).map(L=>L.metal))],px={};
+  await Promise.all(need.map(async m=>{try{const j=await getJSON("https://api.gold-api.com/price/"+(m==="gold"?"XAU":"XAG"));px[m]=num(j&&j.price)}catch(e){}}));
+  checkLevels(px);
+}
+setInterval(pollLevels,120000);
+$("lMetal").value=S.metal;
+$("lvF").addEventListener("submit",e=>{e.preventDefault();const p=num($("lPrice").value);if(!p||p<=0)return;
+  const m=$("lMetal").value,cur=S.sample?null:num(S.data[m]&&S.data[m].price);
+  S.levels.push({id:Date.now(),metal:m,dir:$("lDir").value,price:p,on:true,set:new Date().toISOString(),from:cur});
+  $("lPrice").value="";save();render();unlock&&unlock()});
+$("lMetal").onchange=()=>{const m=$("lMetal").value,c=S.sample?null:num(S.data[m]&&S.data[m].price);$("lPrice").placeholder=c?"now "+c.toFixed(dp(m)):""};
+
+function renderPro(){renderJournal();renderTrack();renderLevels();prefillTrade()}
+
 render();renderLog(S.localLog);alwaysUI();
 /* ---------- cloud checker ---------- */
 window.serverRun=async o=>{
@@ -832,9 +1023,10 @@ async function pullCloud(){
   try{const j=await getJSON(CLOUD+"?t="+Date.now());cloudAt=j.at;
     const age=Math.round((Date.now()-new Date(j.at))/6e4);
     el.innerHTML=`<p><b style="color:var(--buy)">Running.</b> Last check ${age<1?"just now":age<120?age+" min ago":Math.round(age/60)+" h ago"}${j.skipped?" (market closed)":""}.</p>${j.note?`<p class="mute">${esc(j.note)}</p>`:""}`;
+    if(Array.isArray(j.history)){S.cloudHist=j.history.slice(0,60);save();renderPro()}
     if(!S.cloud||!j.data||!j.data.gold)return;
     if(S.sample||!S.data.asOf||new Date(j.data.asOf)>new Date(S.data.asOf)){
-      S.data=clean(j.data);S.data.asOf=j.data.asOf;S.ai=j.ai||S.ai;S.sample=false;S.fetchedAt=j.at;save();render();
+      S.data=clean(j.data);S.data.asOf=j.data.asOf;if(Array.isArray(j.history))S.cloudHist=j.history.slice(0,60);S.ai=j.ai||S.ai;S.sample=false;S.fetchedAt=j.at;save();render();
       $("status").textContent=`Showing the cloud checker's results from ${new Date(j.at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}.`;
       checkAlerts();
     }
@@ -855,7 +1047,7 @@ try{matchMedia("(prefers-color-scheme: light)").addEventListener("change",applyT
 applyTheme();
 
 /* ---------- app shell: tabs, badge, updates ---------- */
-const VERSION="2026.12.16.3";
+const VERSION="2026.12.16.4";
 function go(t){
   if(!document.querySelector(`.tab[data-tab="${t}"]`))t="home";
   document.querySelectorAll(".tab").forEach(e=>e.hidden=e.dataset.tab!==t);

@@ -27,15 +27,15 @@ const med = a => { a = a.filter(x => x > 0).sort((x, y) => x - y); return a.leng
 const yahooK = async sym => {
   const j = await getJSON(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=2y&interval=1d`);
   const r = j.chart.result[0], q = r.indicators.quote[0];
-  return r.timestamp.map((_, i) => ({ o: q.open[i], h: q.high[i], l: q.low[i], c: q.close[i] })).filter(x => x.c != null && x.h != null && x.l != null);
+  return r.timestamp.map((ts, i) => ({ t: ts * 1000, o: q.open[i], h: q.high[i], l: q.low[i], c: q.close[i] })).filter(x => x.c != null && x.h != null && x.l != null);
 };
 const tdK = async sym => {
   if (!env.TWELVEDATA_KEY) throw new Error("no key");
   const j = await getJSON(`https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(sym)}&interval=1day&outputsize=400&apikey=${env.TWELVEDATA_KEY}`);
   if (!j.values) throw new Error(j.message || "no data");
-  return j.values.slice().reverse().map(v => ({ o: +v.open, h: +v.high, l: +v.low, c: +v.close }));
+  return j.values.slice().reverse().map(v => ({ t: Date.parse(v.datetime + "T00:00:00Z"), o: +v.open, h: +v.high, l: +v.low, c: +v.close }));
 };
-const binK = async (host, sym) => (await getJSON(`https://${host}/klines?symbol=${sym}&interval=1d&limit=400`)).map(r => ({ o: +r[1], h: +r[2], l: +r[3], c: +r[4] }));
+const binK = async (host, sym) => (await getJSON(`https://${host}/klines?symbol=${sym}&interval=1d&limit=400`)).map(r => ({ t: +r[0], o: +r[1], h: +r[2], l: +r[3], c: +r[4] }));
 
 const SRC = {
   gold: [["Twelve Data XAU/USD spot", () => tdK("XAU/USD")], ["Yahoo Finance gold futures (GC=F)", () => yahooK("GC=F")],
@@ -54,7 +54,8 @@ function tech(k) {
   const y = k.slice(-252), m = k.slice(-20);
   return { price: last, chg1w_pct: n > 5 ? (last / c[n - 6] - 1) * 100 : null, chg1m_pct: n > 21 ? (last / c[n - 22] - 1) * 100 : null,
     sma20: sma(20), sma50: sma(50), sma200: sma(200), rsi14: l === 0 ? 100 : 100 - 100 / (1 + g / l), atr14: atr,
-    high52w: Math.max(...y.map(x => x.h)), low52w: Math.min(...y.map(x => x.l)), support: Math.min(...m.map(x => x.l)), resistance: Math.max(...m.map(x => x.h)) };
+    high52w: Math.max(...y.map(x => x.h)), low52w: Math.min(...y.map(x => x.l)), support: Math.min(...m.map(x => x.l)), resistance: Math.max(...m.map(x => x.h)),
+    candles: k.slice(-190).map(x => [x.t || 0, +x.o.toPrecision(6), +x.h.toPrecision(6), +x.l.toPrecision(6), +x.c.toPrecision(6)]) };
 }
 async function spot(sym) {
   const q = await Promise.all([
@@ -136,10 +137,12 @@ try {
 } finally { await browser.close(); srv.close(); }
 
 // alerts
-const sent = [];
+const sent = [], history = Array.isArray(state.history) ? state.history : [];
 for (const m of ["gold", "silver"]) {
   const s = res.signals[m]; if (!s) continue;
   const prev = state.signals?.[m];
+  if (s.signal !== prev && (prev || s.signal !== "HOLD")) history.unshift({ metal: m, from: prev || "none", to: s.signal, price: s.price, score: s.score, why: s.why || "", at: now.toISOString(),
+    stop: res.plans[m]?.stop ?? null, target: res.plans[m]?.target ?? null });
   if (s.signal !== prev && (s.signal === "BUY" || s.signal === "SELL")) {
     const p = res.plans[m] || {}, dp = m === "gold" ? 2 : 3, f = x => x == null ? "–" : Number(x).toLocaleString("en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp });
     const votes = (res.ai?.team || []).map(t => t[m]?.verdict).filter(Boolean);
@@ -149,12 +152,31 @@ for (const m of ["gold", "silver"]) {
       (s.why ? `\n${s.why}` : ""));
   }
 }
+// morning brief: once each weekday after 06:00 UTC
+const today = now.toISOString().slice(0, 10);
+if (state.lastBrief !== today && now.getUTCHours() >= 6 && d >= 1 && d <= 5) {
+  const lines = ["Good morning. Gold & silver brief for " + now.toUTCString().slice(0, 16)];
+  for (const m of ["gold", "silver"]) {
+    const s = res.signals[m], x = res.data[m] || {}, p = res.plans[m] || {}; if (!s) continue;
+    const dp = m === "gold" ? 2 : 3, f = v => v == null ? "–" : Number(v).toLocaleString("en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp });
+    const pc = v => v == null ? "–" : (v >= 0 ? "+" : "") + v.toFixed(1) + "%";
+    lines.push(`\n${m.toUpperCase()} ${f(x.price)}: ${s.signal} (score ${s.score >= 0 ? "+" : ""}${s.score})\n1 week ${pc(x.chg1w_pct)} · 1 month ${pc(x.chg1m_pct)} · RSI ${x.rsi14 == null ? "–" : Math.round(x.rsi14)}\n` +
+      `Support ${f(x.support)} · Resistance ${f(x.resistance)}` + (s.signal === "BUY" ? `\nEntry ${f(p.entry)} · Stop ${f(p.stop)} · Target ${f(p.target)}` : ""));
+  }
+  const ev = (res.data.events || []).filter(e => { const t = new Date(e.date) - now; return t > -3600e3 && t < 48 * 3600e3; }).slice(0, 4);
+  if (ev.length) lines.push("\nNext 48h: " + ev.map(e => `${e.name} (${new Date(e.date).toUTCString().slice(17, 22)} UTC ${new Date(e.date).toUTCString().slice(0, 3)})`).join(" · "));
+  const tm = res.ai?.team || [];
+  if (tm.length) lines.push("\nAI agents: " + ["gold", "silver"].map(m => { const v = tm.map(t => t[m]?.verdict).filter(Boolean); return `${m} ${["BUY", "HOLD", "SELL"].map(k => `${v.filter(x => x === k).length} ${k}`).join("/")}`; }).join(" · "));
+  await telegram(lines.join("\n") + "\n\nNot financial advice.");
+  state.lastBrief = today;
+}
+
 if (sent.length) await telegram("Gold & silver signals\n\n" + sent.join("\n\n") + "\n\nNot financial advice. Always use the stop-loss.");
 
 const at = now.toISOString();
-writeJSON("latest.json", { at, data: res.data, ai: res.ai, signals: res.signals, plans: res.plans,
+writeJSON("latest.json", { at, data: res.data, ai: res.ai, signals: res.signals, plans: res.plans, history: history.slice(0, 60),
   note: [res.searched ? "News and macro refreshed." : searchDue ? `News search unavailable (${res.srchErr}).` : "News reused from the last 3 hours.",
          res.ranAgents ? "AI agents voted." : "AI agents' last vote reused.", res.agentNote].filter(Boolean).join(" ") });
 writeJSON("state.json", { signals: Object.fromEntries(Object.entries(res.signals).map(([m, v]) => [m, v.signal])), rules: res.rules,
-  lastSearch: res.searched ? at : state.lastSearch || null, lastAgents: res.ranAgents ? at : state.lastAgents || null, lastRun: at });
+  lastSearch: res.searched ? at : state.lastSearch || null, lastAgents: res.ranAgents ? at : state.lastAgents || null, lastRun: at, lastBrief: state.lastBrief || null, history: history.slice(0, 60) });
 log("Signals:", JSON.stringify(res.signals), "| alerts sent:", sent.length);
