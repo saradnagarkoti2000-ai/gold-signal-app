@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gold & silver signals (multi-agent)</title>
+<meta name="claude:search" content="A mobile trading assistant that gives BUY, SELL or HOLD signals for gold and silver at 1:1 leverage. It gathers live prices, technicals, dollar and yield trends, Fed outlook, events and headlines by web search, then adapts its strategy to the market regime, trading session and upcoming events. An AI analyst gives its own verdict, which is combined with the rules engine, and a chat answers questions about your trades. The AI makes the final decision. A 24/7 mode checks automatically and sounds an alarm with a banner and history when the signal turns to BUY or SELL. Shows a colour scale gauge, trade plan with stop-loss and position size, and advice for an open position.">
+<link rel="preconnect" href="https://fonts.gstatic.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b1433;--card:#111c44;--line:#263670;--ink:#eef1fb;--mute:#a7b1d6;--buy:#4fc1c6;--hold:#f7e463;--sell:#e8452c;--acc:#3b4fd8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Red Hat Display",system-ui,sans-serif;font-weight:800;line-height:1.05;margin:0}
+h1{font-size:clamp(26px,6vw,40px)}h2{font-size:21px;margin-bottom:12px}
+main{max-width:760px;margin:0 auto;padding:16px}
+section{background:var(--card);border-radius:14px;padding:16px;margin:14px 0}
+button,input,select{font:inherit;font-size:16px;color:var(--ink)}
+button{min-height:44px;border:0;border-radius:10px;padding:0 16px;background:var(--acc);font-weight:700;cursor:pointer}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--hold);outline-offset:2px}
+button:disabled{opacity:.6}
+input{width:100%;min-height:44px;background:#0b1433;border:1px solid var(--line);border-radius:10px;padding:0 12px}
+label{display:block;font-size:14px;color:var(--mute)}
+small,.mute{color:var(--mute);font-size:14px}
+a{color:var(--buy)}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.seg{display:flex;background:var(--card);border-radius:12px;padding:4px}
+.seg button{background:none;color:var(--mute)}.seg button[aria-pressed=true]{background:var(--hold);color:#0b1433}
+.hero{background:none;padding:18px 0 6px;text-align:center}
+.big{font-size:clamp(72px,24vw,150px);letter-spacing:-1px}
+.scale{position:relative;height:22px;border-radius:11px;margin:18px 0 6px;background:linear-gradient(90deg,var(--sell),#f29a4a 30%,var(--hold) 50%,#4fc1c6 70%,#3b4fd8)}
+.mark{position:absolute;top:-8px;width:6px;height:38px;border-radius:3px;background:#fff;box-shadow:0 0 0 3px #0b1433;transform:translateX(-50%);transition:left .4s}
+.ends{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px}
+.chip{border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:14px}
+.note{border-left:4px solid var(--hold);padding:8px 12px;background:#0b1433;border-radius:6px;margin-top:12px;text-align:left}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:12px}
+.kv b{display:block;font-family:"Red Hat Display";font-size:24px;line-height:1.15}
+.kv span{font-size:14px;color:var(--mute)}
+.row{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.2em;gap:10px;align-items:center;padding:6px 0;font-size:15px}
+.track{position:relative;height:12px;background:#0b1433;border-radius:6px}
+.track::after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;background:var(--line)}
+.fill{position:absolute;top:0;height:12px;border-radius:6px}
+.row i{font-style:normal;font-size:13px;color:var(--mute);text-align:right}
+ul{padding-left:18px;margin:6px 0}li{margin:6px 0}
+.news li{list-style:none;margin-left:-18px;padding:8px 0;border-top:1px solid var(--line)}
+.dot{display:inline-block;min-width:2.6em;font-weight:700}
+details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));gap:10px;margin-top:8px}
+.sample{background:var(--hold);color:#0b1433;border-radius:8px;padding:6px 10px;font-size:14px;font-weight:700;display:inline-block}
+.err{color:#ff9c8c}
+textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);background:#0b1433;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:4px 0 8px}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;color:var(--ink);font-size:15px}.chk input{width:22px;min-height:22px}
+.msg{padding:10px 12px;border-radius:12px;margin:8px 0;white-space:pre-wrap}
+.msg.u{background:var(--acc);margin-left:15%}.msg.a{background:#0b1433;margin-right:8%}
+.ai-v{display:flex;flex-wrap:wrap;gap:12px;align-items:baseline}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:14px}
+h3{font-size:16px;margin:12px 0 2px}
+#alertBar{position:sticky;top:8px;z-index:5;border-radius:14px;padding:14px 16px;margin-top:14px;color:#0b1433;font-weight:700;display:flex;gap:12px;align-items:center;justify-content:space-between;box-shadow:0 6px 24px #0008}
+#alertBar[hidden]{display:none}#alertBar button{background:#0b1433;color:#fff}
+select{width:100%;min-height:44px;background:#0b1433;border:1px solid var(--line);border-radius:10px;padding:0 10px}
+.agent{border-top:1px solid var(--line);padding:12px 0}.agent .form{margin-top:6px}
+.log li{list-style:none;margin-left:-18px;padding:8px 0;border-top:1px solid var(--line)}
+@media(prefers-reduced-motion:reduce){.mark{transition:none}}
+</style></head><body>
+<main>
+<div class="top">
+  <h1>Gold & silver signals</h1>
+  <div class="seg" role="group" aria-label="Metal">
+    <button id="mGold" aria-pressed="true">Gold</button><button id="mSilver" aria-pressed="false">Silver</button>
+  </div>
+</div>
+<p style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0 0">
+  <button id="refresh">Get live data</button>
+  <span id="status" class="mute">The data agent searches prices, technicals, Fed, dollar, yields and news.</span>
+</p>
+
+<section id="agentsSec"><details id="agentsDet"><summary>AI agents and your free API keys</summary>
+<p class="mute">Each agent uses your own free key, so none of this uses Claude. Keys are saved only in this browser on this device. Add at least the Gemini key: Gemini is the agent that searches the web for live data. More agents mean more votes.</p>
+<div id="agentCfg"></div>
+<h3>Telegram alerts to your phone (optional)</h3>
+<p class="mute">In Telegram, open BotFather and send /newbot to get a bot token. Then send any message to your new bot and tap Find my chat ID.</p>
+<div class="form">
+  <div><label for="tgTok">Bot token</label><input id="tgTok" type="password" autocomplete="off"></div>
+  <div><label for="tgChat">Chat ID</label><input id="tgChat" inputmode="numeric"></div>
+</div>
+<p style="display:flex;flex-wrap:wrap;gap:10px;margin:10px 0 0"><button id="tgFind" type="button">Find my chat ID</button><button id="tgTest" type="button">Send test message</button></p>
+<p id="tgSt" class="mute"></p>
+</details></section>
+
+<div id="alertBar" role="alert" hidden></div>
+<div class="hero" id="hero"></div>
+
+<section><h2>AI agents team</h2><div id="ai"></div>
+<p style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0 0"><button id="aiBtn">Ask the agents</button><span id="aiStatus" class="mute"></span></p></section>
+
+<section><h2>Ask the AI</h2>
+<div id="chat"></div>
+<form id="chatF">
+<label for="chatQ">Your question</label>
+<textarea id="chatQ" rows="3" placeholder="Should I add to my gold now, or wait until after CPI?"></textarea>
+<label class="chk"><input type="checkbox" id="chatWeb"> Search the web for this answer (Gemini, slower)</label>
+<button id="chatSend" type="submit">Ask</button></form>
+<p class="mute">The AI sees the same market data, the signals, your settings and your open position.</p></section>
+
+<section><h2>Trade plan (1:1, no margin)</h2><div id="plan"></div></section>
+
+<section><h2>My open position</h2>
+  <div class="form">
+    <div><label for="pEntry">Entry price (USD/oz)</label><input id="pEntry" inputmode="decimal"></div>
+    <div><label for="pQty">Ounces held</label><input id="pQty" inputmode="decimal"></div>
+  </div>
+  <div id="posOut" style="margin-top:12px"></div>
+</section>
+
+<section><h2>Why: score breakdown</h2><p class="mute" id="wnote" style="margin-top:-6px"></p><div id="bars"></div></section>
+
+<section><h2>Market now</h2><div class="grid" id="mkt"></div></section>
+
+<section><h2>Time & events</h2><div id="time"></div></section>
+
+<section><h2>Headlines</h2><ul class="news" id="news"></ul></section>
+
+<section><h2>Alerts</h2>
+<p class="mute" style="margin-top:-6px">You get an alert when the final signal for gold or silver turns to BUY or SELL. Add Telegram under AI agents to also get each alert on your phone.</p>
+<p style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><button id="always">Start 24/7 mode</button></p>
+<p id="alwaysSt" class="mute"></p>
+<div class="form">
+  <div><label for="aAuto">Check every</label><select id="aAuto"><option value="0.5">30 minutes</option><option value="1">1 hour</option><option value="2">2 hours</option><option value="4">4 hours</option></select></div>
+  <label class="chk"><input type="checkbox" id="aSound"> Alarm sound and vibration</label>
+</div>
+<p class="mute">24/7 mode keeps running while this page stays open: leave it open in a computer browser tab, or keep your phone screen on. Checks pause while the market is closed. Telegram alerts are sent by this page, so they also need it to stay open, for example on a computer.</p>
+<p id="aStore" class="mute"></p>
+<ul class="log" id="aLog"></ul></section>
+
+<section>
+<details><summary>Settings</summary>
+  <div class="form">
+    <div><label for="sAcc">Account cash (USD)</label><input id="sAcc" inputmode="decimal"></div>
+    <div><label for="sRisk">Risk per trade (%)</label><input id="sRisk" inputmode="decimal"></div>
+    <div><label for="sBuy">BUY at score ≥</label><input id="sBuy" inputmode="numeric"></div>
+    <div><label for="sSell">SELL at score ≤</label><input id="sSell" inputmode="numeric"></div>
+    <div><label for="sMode">Who decides</label><select id="sMode"><option value="ai">AI decides (rules as a second opinion)</option><option value="both">Rules and AI must agree (more cautious)</option></select></div>
+  </div>
+</details>
+<details><summary>Edit numbers by hand</summary>
+  <p class="mute">For the metal shown above. Use this if live data is missing or you see a better number on your broker's app.</p>
+  <div class="form" id="manual"></div>
+</details>
+</section>
+
+<section><h2>Sources</h2><ul id="src"></ul>
+<p class="mute">Not financial advice. Signals are probabilities, not certainties. Always set the stop-loss.</p></section>
+</main>
+
+<script>
+{
+const SAMPLE={asOf:"2026-12-15T14:00:00Z",gold:{price:2650,chg1w_pct:1.2,chg1m_pct:3.4,sma20:2610,sma50:2580,sma200:2450,rsi14:61,atr14:32,high52w:2790,low52w:2150,support:2600,resistance:2720},
+silver:{price:31.2,chg1w_pct:2.1,chg1m_pct:5.0,sma20:30.4,sma50:30.0,sma200:28.6,rsi14:64,atr14:0.72,high52w:34.8,low52w:23.1,support:30.0,resistance:32.5},
+dxy:{value:104.2,trend:"down",chg1m_pct:-1.1},us10y:{value:4.15,trend:"down",chg1m_bp:-18},fed:{bias:"cutting",nextMeeting:null},
+etfFlows:"inflow",centralBanks:"buying",
+events:[],news:[{title:"Gold firms as dollar slips ahead of Fed decision",source:"Sample",url:"",metal:"gold",sentiment:1},{title:"Silver gains on industrial demand outlook",source:"Sample",url:"",metal:"silver",sentiment:1},{title:"Treasury yields edge lower after soft data",source:"Sample",url:"",metal:"macro",sentiment:1}],sources:[]};
+
+const KEY="metals-signal-agents-v1";
+let S={metal:"gold",data:SAMPLE,sample:true,fetchedAt:null,ai:null,alertState:{},keys:{gemini:"",groq:"",openrouter:""},models:{gemini:"",groq:"",openrouter:""},tg:{tok:"",chat:""},always:false,every:1,sound:true,localLog:[],set:{acc:10000,risk:1,buy:30,sell:-30,mode:"ai"},pos:{gold:{e:"",q:""},silver:{e:"",q:""}}};
+try{const s=JSON.parse(localStorage.getItem(KEY)||"null");if(s&&s.data)S={...S,...s,set:{...S.set,...s.set},pos:{...S.pos,...s.pos},keys:{...S.keys,...s.keys},models:{...S.models,...s.models},tg:{...S.tg,...s.tg}}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num=x=>{const n=typeof x==="string"?parseFloat(x.replace(/,/g,"")):x;return typeof n==="number"&&isFinite(n)?n:null};
+const clip=x=>Math.max(-1,Math.min(1,x));
+const fmt=(x,d)=>x==null?"–":x.toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d});
+const dp=m=>m==="gold"?2:3;
+const COL={BUY:"var(--buy)",SELL:"var(--sell)",HOLD:"var(--hold)"};
+
+const FIELDS=["price","chg1w_pct","chg1m_pct","sma20","sma50","sma200","rsi14","atr14","high52w","low52w","support","resistance"];
+const LABELS={price:"Price",chg1w_pct:"1-week %",chg1m_pct:"1-month %",sma20:"20-day avg",sma50:"50-day avg",sma200:"200-day avg",rsi14:"RSI (14)",atr14:"ATR (14)",high52w:"52-week high",low52w:"52-week low",support:"Support",resistance:"Resistance"};
+
+function clean(d){
+  const out={asOf:d.asOf||new Date().toISOString()};
+  for(const m of ["gold","silver"]){
+    const s=d[m]||{},o={};
+    for(const f of FIELDS)o[f]=num(s[f]);
+    const p=o.price;
+    if(p)for(const f of ["sma20","sma50","sma200","support","resistance","high52w","low52w"])if(o[f]!=null&&Math.abs(o[f]/p-1)>0.6)o[f]=null;
+    if(p&&o.atr14!=null&&(o.atr14<=0||o.atr14>p*0.15))o.atr14=null;
+    if(o.rsi14!=null&&(o.rsi14<0||o.rsi14>100))o.rsi14=null;
+    out[m]=o;
+  }
+  const tr=t=>["up","down","flat"].includes(t)?t:null;
+  out.dxy={value:num(d.dxy?.value),trend:tr(d.dxy?.trend),chg1m_pct:num(d.dxy?.chg1m_pct)};
+  out.us10y={value:num(d.us10y?.value),trend:tr(d.us10y?.trend),chg1m_bp:num(d.us10y?.chg1m_bp)};
+  out.fed={bias:["cutting","holding","hiking"].includes(d.fed?.bias)?d.fed.bias:null,nextMeeting:d.fed?.nextMeeting||null};
+  out.etfFlows=["inflow","outflow","flat"].includes(d.etfFlows)?d.etfFlows:null;
+  out.centralBanks=["buying","neutral","selling"].includes(d.centralBanks)?d.centralBanks:null;
+  out.events=(Array.isArray(d.events)?d.events:[]).filter(e=>e&&e.name&&e.date).slice(0,12).map(e=>({name:String(e.name),date:String(e.date),impact:e.impact==="high"?"high":"medium"}));
+  out.news=(Array.isArray(d.news)?d.news:[]).filter(n=>n&&n.title).slice(0,15).map(n=>({title:String(n.title),source:String(n.source||""),url:String(n.url||""),metal:["gold","silver","both","macro"].includes(n.metal)?n.metal:"macro",sentiment:Math.max(-2,Math.min(2,num(n.sentiment)??0))}));
+  out.sources=(Array.isArray(d.sources)?d.sources:[]).filter(s=>s&&s.url).slice(0,20).map(s=>({title:String(s.title||s.url),url:String(s.url)}));
+  return out;
+}
+
+/* ---------- regime ---------- */
+function regime(metal,m){
+  const p=m.price,atr=m.atr14??p*(metal==="gold"?0.012:0.022);
+  const atrPct=atr/p*100,vol=atrPct>(metal==="gold"?1.8:3.2);
+  let kind="range";
+  if(m.sma50&&m.sma200){
+    const up=p>m.sma50&&m.sma50>m.sma200,dn=p<m.sma50&&m.sma50<m.sma200;
+    const strong=Math.abs(p-m.sma50)/atr>1||Math.abs(m.chg1m_pct??0)>3;
+    if(up&&strong)kind="up";else if(dn&&strong)kind="down";
+  }else if(m.chg1m_pct!=null){kind=m.chg1m_pct>4?"up":m.chg1m_pct<-4?"down":"range"}
+  return {kind,vol,atr,atrEst:m.atr14==null,atrPct};
+}
+const W={
+  trend:{trend:26,momentum:20,rsi:5,stretch:6,levels:4,dollar:11,yields:8,fed:6,flows:4,news:8,ratio:2},
+  range:{trend:8,momentum:6,rsi:17,stretch:16,levels:14,dollar:10,yields:7,fed:6,flows:4,news:10,ratio:2}};
+const NAMES={trend:"Trend",momentum:"Momentum",rsi:"RSI",stretch:"Stretch",levels:"Levels",dollar:"US dollar",yields:"Yields",fed:"Fed",flows:"ETF & banks",news:"News",ratio:"Gold/silver"};
+
+/* ---------- components (each -1..+1 or null) ---------- */
+function comps(metal,D,R){
+  const m=D[metal],p=m.price,c={},range=R.kind==="range";
+  let t=0,tm=0;
+  if(m.sma200){t+=p>m.sma200?.4:-.4;tm+=.4}
+  if(m.sma50&&m.sma200){t+=m.sma50>m.sma200?.3:-.3;tm+=.3}
+  if(m.sma50){t+=p>m.sma50?.3:-.3;tm+=.3}
+  c.trend=tm?t/tm:null;
+  const a=m.chg1m_pct!=null?clip(m.chg1m_pct/5):null,b=m.chg1w_pct!=null?clip(m.chg1w_pct/2.5):null;
+  c.momentum=a!=null&&b!=null?.6*a+.4*b:(a??b);
+  const r=m.rsi14;
+  c.rsi=r==null?null:r>=80?-1:r>=70?-.5:r<=20?1:r<=30?.6:range?clip((50-r)/30)*.6:clip((r-50)/40);
+  if(m.sma20){const z=(p-m.sma20)/R.atr;c.stretch=range?-clip(z/2.5):z>2.5?-.7:z>1.8?-.3:z<-2.5?.7:z<-1.8?.3:0}else c.stretch=null;
+  let lv=null;
+  if(m.support!=null||m.resistance!=null){lv=0;
+    if(m.support!=null){const ds=(p-m.support)/R.atr;if(ds<0)lv-=.5;else if(ds<1)lv+=.6}
+    if(m.resistance!=null){const dr=(m.resistance-p)/R.atr;if(dr<0)lv+=.5;else if(dr<1)lv-=.6}}
+  if(range&&m.high52w&&m.low52w&&m.high52w>m.low52w){const pos=(p-m.low52w)/(m.high52w-m.low52w);lv=(lv??0)+(.5-pos)*.6}
+  c.levels=lv==null?null:clip(lv);
+  const mt=(tr,ch,sc)=>tr==null&&ch==null?null:clip((tr==="down"?.6:tr==="up"?-.6:0)+(ch!=null?clip(-ch/sc)*.4:0));
+  c.dollar=mt(D.dxy.trend,D.dxy.chg1m_pct,3);
+  c.yields=mt(D.us10y.trend,D.us10y.chg1m_bp,40);
+  c.fed=D.fed.bias==null?null:{cutting:1,holding:0,hiking:-1}[D.fed.bias];
+  c.flows=D.etfFlows==null&&D.centralBanks==null?null:clip(({inflow:.5,outflow:-.5}[D.etfFlows]||0)+({buying:.5,selling:-.5}[D.centralBanks]||0));
+  const rel=D.news.filter(n=>n.metal===metal||n.metal==="both"||n.metal==="macro"||(metal==="silver"&&n.metal==="gold"));
+  c.news=rel.length?clip(rel.reduce((s,n)=>s+n.sentiment,0)/rel.length/2*Math.min(1,rel.length/6)*1.6):null;
+  const g=D.gold.price,s=D.silver.price;
+  if(g&&s){const ra=g/s;c.ratio=metal==="silver"?clip((ra-75)/15):clip((75-ra)/30)*.5}else c.ratio=null;
+  return c;
+}
+
+/* ---------- time context ---------- */
+function timeCtx(D){
+  const now=new Date(),d=now.getUTCDay(),h=now.getUTCHours()+now.getUTCMinutes()/60;
+  const closed=d===6||(d===0&&h<23)||(d===5&&h>=22)||(h>=22&&h<23);
+  const session=closed?"Market closed":(h>=23||h<7)?"Asia session (thin liquidity)":h<12?"London session":h<16?"London–New York overlap (most liquid)":h<21?"New York session":"Late New York (thin liquidity)";
+  const fridayLate=d===5&&h>=17&&h<22;
+  const ev=D.events.map(e=>({...e,hrs:(new Date(e.date)-now)/36e5})).filter(e=>isFinite(e.hrs)&&e.hrs>-6).sort((a,b)=>a.hrs-b.hrs);
+  const soon=ev.find(e=>e.impact==="high"&&e.hrs>-1&&e.hrs<24);
+  const week=ev.some(e=>e.impact==="high"&&e.hrs>=0&&e.hrs<72);
+  const age=(now-new Date(D.asOf))/36e5;
+  return {now,closed,session,fridayLate,ev,soon,week,age,thin:!closed&&((h>=21&&h<22)||h>=23||h<7)};
+}
+
+/* ---------- full analysis ---------- */
+function analyse(metal){
+  const D=S.data,m=D[metal],st=S.set;
+  if(!m||!m.price)return null;
+  const R=regime(metal,m),w=W[R.kind==="range"?"range":"trend"],c=comps(metal,D,R),T=timeCtx(D);
+  let sw=0,sv=0;for(const k in w)if(c[k]!=null){sw+=w[k];sv+=w[k]*c[k]}
+  const score=sw?100*sv/sw:0,used=sw;
+  const bump=R.vol?10:0,bt=st.buy+bump,stt=st.sell-bump;
+  const raw=score>=bt?"BUY":score<=stt?"SELL":"HOLD";
+  let act=raw;const notes=[];
+  if(raw==="BUY"&&T.soon){act="HOLD";notes.push(`Raw signal is BUY, but ${T.soon.name} is due ${T.soon.hrs<0?"now":"in "+Math.round(T.soon.hrs)+"h"}. Wait for the result before entering.`)}
+  if(raw==="BUY"&&T.fridayLate&&score<60){act="HOLD";notes.push("Raw signal is BUY, but it is late Friday. A new position could be hit by a price gap over the weekend. Re-check Monday.")}
+  if(raw==="SELL"&&T.soon)notes.push(`${T.soon.name} is close. Exiting before it removes event risk.`);
+  if(T.closed)notes.push("The market is closed now. Treat this as your plan for the next open.");
+  if(T.thin&&act!=="HOLD")notes.push("Liquidity is thin right now. Prefer a limit order, or wait for London or New York hours.");
+  if(T.age>12)notes.push(`Data is ${Math.round(T.age)}h old. Tap Get live data before trading.`);
+  if(used<50){if(act!=="HOLD")act="HOLD";notes.push("Too many inputs are missing to trust a signal, so it shows HOLD. Refresh live data or add the numbers by hand.")}
+  const agree=Object.keys(w).filter(k=>c[k]!=null&&Math.abs(c[k])>.15&&Math.sign(c[k])===Math.sign(score)).length;
+  const conf=Math.abs(score)>=55&&agree>=6?"High":Math.abs(score)>=30&&agree>=4?"Medium":"Low";
+
+  const p=m.price,atr=R.atr,k=R.vol?2.5:2;
+  let entry=p,etype="Buy now (market order)";
+  if(act==="BUY"||raw==="BUY"){
+    if(R.kind==="up"&&m.sma20&&(p-m.sma20)/atr>1.5){entry=Math.max(m.sma20,p-atr);etype="Buy on a dip (limit order)"}
+    else if(R.kind==="range"&&m.support!=null&&p-m.support>1.2*atr){entry=m.support+.3*atr;etype="Buy near support (limit order)"}
+  }
+  const stop=raw==="SELL"?p+k*atr:entry-k*atr;
+  let target;
+  if(raw==="SELL")target=p-(R.kind==="range"?2:3)*atr;
+  else if(R.kind==="range")target=Math.min(m.resistance??Infinity,entry+2.2*atr,m.high52w??Infinity);
+  else target=entry+3.5*atr;
+  if(!(target>entry)&&raw!=="SELL")target=entry+2*atr;
+  const riskMult=(R.vol?.5:1)*(T.week?.5:1);
+  const riskAmt=st.acc*st.risk/100*riskMult;
+  const units=Math.min(riskAmt/Math.abs(entry-stop),st.acc/entry);
+  return {lowData:used<50,metal,m,R,w,c,score,act,raw,conf,notes,T,entry,etype,stop,target,units,riskAmt,riskMult,k};
+}
+
+/* ---------- rules + AI ---------- */
+function combine(A){
+  const ai=S.ai&&S.ai[A.metal];
+  if(!ai||!["BUY","SELL","HOLD"].includes(ai.verdict))return {final:A.act,why:S.set.mode==="ai"?"The AI has not decided yet, so the rules decide for now.":"",ai:null};
+  const r=A.act,v=ai.verdict;
+  if(S.set.mode!=="both"){
+    if(A.lowData)return {final:"HOLD",why:"Too little data for the AI to act on, so HOLD.",ai:v};
+    return {final:v,why:`AI decision: ${v}. ${r===v?"The rules agree.":`The rules say ${r}, so take extra care.`}`,ai:v,agree:r===v};
+  }
+  if(r===v)return {final:r,why:r==="HOLD"?"The rules and the AI both say wait.":`The rules and the AI agree: ${r}.`,ai:v,agree:true};
+  if(r==="HOLD"||v==="HOLD"){const lean=r==="HOLD"?v:r;return {final:"HOLD",why:`One side says ${lean} and the other says HOLD. Wait for both to agree. Lean: ${lean}.`,ai:v}}
+  return {final:"HOLD",why:`The rules say ${r} and the AI says ${v}. When they conflict, stay out.`,ai:v};
+}
+
+/* ---------- position advice ---------- */
+function posAdvice(A){
+  const P=S.pos[A.metal],e=num(P.e),q=num(P.q);
+  if(!e||!q)return '<p class="mute">Enter your entry price and ounces to get advice on holding, moving the stop, or taking profit.</p>';
+  const p=A.m.price,atr=A.R.atr,r=(p-e)/atr,pl=(p-e)*q,d=dp(A.metal);
+  let head,col,tips=[];
+  if(A.raw==="SELL"){head="EXIT";col="var(--sell)";tips.push("The signal has turned to SELL. Close the position, or at least tighten the stop to just below today's low.")}
+  else if(r<=-A.k){head="EXIT";col="var(--sell)";tips.push(`Price is ${Math.abs(r).toFixed(1)} ATR below your entry, past your stop. Respect the stop.`)}
+  else if(r>=3){head="TAKE PARTIAL PROFIT";col="var(--buy)";tips.push(`Up ${r.toFixed(1)} ATR. Sell about half and trail the stop on the rest at ${fmt(p-2*atr,d)}.`)}
+  else if(r>=1.5){head="HOLD, STOP TO BREAKEVEN";col="var(--buy)";tips.push(`Up ${r.toFixed(1)} ATR. Move the stop to your entry, ${fmt(e,d)}, so this trade can no longer lose.`)}
+  else {head="HOLD";col="var(--hold)";tips.push(`Keep the stop at ${fmt(e-A.k*atr,d)}, which is ${A.k} ATR below your entry.`)}
+  if(A.T.soon&&r>1)tips.push(`${A.T.soon.name} is close. Consider locking in some profit first.`);
+  if(A.T.fridayLate&&r<0)tips.push("Weekend ahead: a losing position held over the weekend carries gap risk.");
+  return `<p class="big" style="font-size:30px;color:${col}">${head}</p>
+  <div class="grid" style="margin-top:10px"><div class="kv"><b style="color:${pl>=0?"var(--buy)":"var(--sell)"}">${pl>=0?"+":""}${fmt(pl,2)}</b><span>P/L, USD</span></div>
+  <div class="kv"><b>${r>=0?"+":""}${r.toFixed(2)}</b><span>Move in ATR units</span></div></div><ul>${tips.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>`;
+}
+
+/* ---------- render ---------- */
+function render(){
+  const A=analyse(S.metal),d=dp(S.metal);
+  $("mGold").setAttribute("aria-pressed",S.metal==="gold");$("mSilver").setAttribute("aria-pressed",S.metal==="silver");
+  if(!A){$("hero").innerHTML='<p>No price for this metal yet. Tap Get live data, or add the price under Edit numbers by hand.</p>';return}
+  const C=combine(A);A.final=C.final;
+  const reg={up:"Uptrend",down:"Downtrend",range:"Sideways range"}[A.R.kind]+(A.R.vol?", volatile":"");
+  const strat=A.R.kind==="range"?"Strategy: buy near support, sell near resistance (mean reversion)":A.R.kind==="up"?"Strategy: follow the trend, buy pullbacks":"Strategy: stay out of longs; bounces are for exiting";
+  $("hero").innerHTML=`${S.sample?'<span class="sample">Sample numbers, not today\'s market. Tap Get live data.</span>':""}
+  <div class="big" style="color:${COL[C.final]};margin-top:10px">${C.final}</div>
+  <div style="font-size:18px">${S.metal==="gold"?"Gold":"Silver"} ${fmt(A.m.price,d)} USD/oz · score <b>${A.score>=0?"+":""}${A.score.toFixed(0)}</b> · ${A.conf} confidence</div>
+  <div class="scale" role="img" aria-label="Score ${A.score.toFixed(0)} out of -100 to +100"><div class="mark" style="left:${(A.score+100)/2}%"></div></div>
+  <div class="ends"><span>Strong sell −100</span><span>Hold</span><span>Strong buy +100</span></div>
+  <div class="chips"><span class="chip">${reg}</span><span class="chip">${esc(A.T.session)}</span><span class="chip">${S.set.mode==="both"?"Rules + agents must agree":"Agents vote"}</span>${S.always?'<span class="chip" style="border-color:var(--buy)">24/7 checking on</span>':""}<span class="chip">Rules: ${A.act}</span><span class="chip">AI: ${C.ai||"not asked yet"}</span></div>
+  <div class="note"><b>${strat}.</b>${C.why?"<br>"+esc(C.why):""}${A.notes.map(n=>"<br>"+esc(n)).join("")}</div>`;
+
+  const sellTxt=A.final==="SELL";
+  $("plan").innerHTML=`<p style="margin-top:-4px"><b>${sellTxt?"Sell / close longs":A.final==="BUY"?esc(A.etype):"No new entry now. If the signal turns to BUY:"}</b></p>
+  <div class="grid">
+   <div class="kv"><b>${fmt(sellTxt?A.m.price:A.entry,d)}</b><span>${sellTxt?"Exit price":"Entry"}</span></div>
+   <div class="kv"><b style="color:var(--sell)">${fmt(A.stop,d)}</b><span>Stop-loss (${A.k} ATR${sellTxt?", only if short":""})</span></div>
+   <div class="kv"><b style="color:var(--buy)">${fmt(A.target,d)}</b><span>Target${A.R.kind!=="range"&&!sellTxt?", then trail the stop":""}</span></div>
+   <div class="kv"><b>${fmt(A.units,A.metal==="gold"?3:1)} oz</b><span>Size: ${fmt(A.units*A.entry,0)} USD of ${fmt(S.set.acc,0)}</span></div></div>
+  <p class="mute">You risk ${fmt(A.riskAmt,0)} USD${A.riskMult<1?` (cut to ${A.riskMult*100}% because of ${[A.R.vol?"high volatility":"",A.T.week?"a big event this week":""].filter(Boolean).join(" and ")})`:""}. The position never exceeds your cash, so it can't be closed out automatically. ${sellTxt?"At 1:1, SELL means close your gold or silver. Only go short if your broker allows it without leverage.":""} ${A.R.atrEst?"ATR is estimated.":""}</p>`;
+
+  $("posOut").innerHTML=posAdvice(A);
+  renderAI();
+  $("pEntry").value=S.pos[S.metal].e;$("pQty").value=S.pos[S.metal].q;
+
+  $("wnote").textContent=`Weights shift with the regime. ${A.R.kind==="range"?"Sideways: RSI, stretch and price levels count most.":"Trending: trend and momentum count most."} Grey rows have no data.`;
+  $("bars").innerHTML=Object.keys(A.w).sort((a,b)=>A.w[b]-A.w[a]).map(k=>{const v=A.c[k];
+    const f=v==null?"":`<div class="fill" style="${v>=0?"left:50%":"right:50%"};width:${Math.abs(v)*50}%;background:${v>=0?"var(--buy)":"var(--sell)"}"></div>`;
+    return `<div class="row" style="${v==null?"opacity:.45":""}"><span>${NAMES[k]}</span><div class="track">${f}</div><i>${v==null?"n/a":(v>=0?"+":"")+v.toFixed(2)}</i></div>`}).join("")+'<p class="mute">Right (teal) favours buying. Left (red) favours selling. Rows are sorted by weight.</p>';
+
+  const m=A.m,D=S.data,pc=x=>x==null?"–":(x>=0?"+":"")+x.toFixed(1)+"%";
+  const ratio=D.gold.price&&D.silver.price?(D.gold.price/D.silver.price).toFixed(1):"–";
+  const tiles=[[fmt(m.price,d),"Price USD/oz"],[pc(m.chg1w_pct),"1 week"],[pc(m.chg1m_pct),"1 month"],[fmt(m.rsi14,0),"RSI 14"],[fmt(m.sma50,d),"50-day avg"],[fmt(m.sma200,d),"200-day avg"],[fmt(A.R.atr,d),`ATR (${A.R.atrPct.toFixed(1)}% a day)`],[fmt(m.support,d)+" / "+fmt(m.resistance,d),"Support / resistance"],
+    [fmt(D.dxy.value,1)+" "+(D.dxy.trend?{up:"↑",down:"↓",flat:"→"}[D.dxy.trend]:""),"US dollar index"],[fmt(D.us10y.value,2)+"% "+(D.us10y.trend?{up:"↑",down:"↓",flat:"→"}[D.us10y.trend]:""),"US 10-year yield"],[esc(D.fed.bias||"–"),"Fed bias"],[ratio,"Gold/silver ratio"]];
+  $("mkt").innerHTML=tiles.map(t=>`<div class="kv"><b>${t[0]}</b><span>${t[1]}</span></div>`).join("");
+
+  const T=A.T;
+  $("time").innerHTML=`<p>Your time: <b>${T.now.toLocaleString(undefined,{weekday:"short",hour:"2-digit",minute:"2-digit"})}</b> · ${esc(T.session)}</p>
+  <p class="mute">Data as of ${new Date(D.asOf).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"})}. Best hours for entries: the London–New York overlap, 12:00–16:00 UTC.</p>
+  ${T.ev.length?"<ul>"+T.ev.map(e=>`<li><b>${esc(e.name)}</b>${e.impact==="high"?" · high impact":""} · ${new Date(e.date).toLocaleString(undefined,{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})} <small>(${e.hrs<0?"just happened":"in "+(e.hrs<48?Math.round(e.hrs)+"h":Math.round(e.hrs/24)+" days")})</small></li>`).join("")+"</ul>":'<p class="mute">No upcoming events loaded.</p>'}`;
+
+  const rel=D.news.filter(n=>n.metal===S.metal||n.metal!=="gold"&&n.metal!=="silver"||(S.metal==="silver"&&n.metal==="gold"));
+  $("news").innerHTML=rel.length?rel.map(n=>{const c=n.sentiment>0?"var(--buy)":n.sentiment<0?"var(--sell)":"var(--mute)";
+    const t=/^https:\/\//.test(n.url)?`<a href="${esc(n.url)}" target="_blank" rel="noopener">${esc(n.title)}</a>`:esc(n.title);
+    return `<li><span class="dot" style="color:${c}">${n.sentiment>0?"+":""}${n.sentiment}</span>${t} <small>${esc(n.source)}</small></li>`}).join(""):'<li class="mute">No headlines loaded.</li>';
+  $("src").innerHTML=D.sources.length?D.sources.map(s=>/^https:\/\//.test(s.url)?`<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a></li>`:"").join(""):'<li class="mute">None yet.</li>';
+
+  $("manual").innerHTML=FIELDS.map(f=>`<div><label for="f_${f}">${LABELS[f]}</label><input id="f_${f}" data-f="${f}" inputmode="decimal" value="${m[f]??""}"></div>`).join("");
+  $("sAcc").value=S.set.acc;$("sRisk").value=S.set.risk;$("sBuy").value=S.set.buy;$("sSell").value=S.set.sell;$("sMode").value=S.set.mode;
+}
+
+/* ---------- AI analyst ---------- */
+function ctx(){
+  const an={};for(const m of ["gold","silver"]){const A=analyse(m);if(A)an[m]={rulesSignal:A.act,rawSignal:A.raw,score:Math.round(A.score),regime:A.R.kind+(A.R.vol?" volatile":""),atr:A.R.atr,notes:A.notes,plan:{entry:A.entry,entryType:A.etype,stop:A.stop,target:A.target,ounces:A.units}}}
+  const T=timeCtx(S.data);
+  return JSON.stringify({now:new Date().toString(),session:T.session,marketClosed:T.closed,dataIsSample:S.sample,market:S.data,rulesEngine:an,
+    trader:{leverage:"1:1, no margin",accountUSD:S.set.acc,riskPerTradePct:S.set.risk,openPositions:S.pos}});
+}
+function renderAI(){
+  const ai=S.ai&&S.ai[S.metal],el=$("ai");
+  if(!ai){el.innerHTML='<p class="mute">Each agent reads all the data like a senior metals trader, from its own angle: macro and news, technicals, and risk. The team\'s majority vote becomes the final signal; with no majority it is HOLD. The rules act as a second opinion. Runs automatically after Get live data, or tap the button.</p>';return}
+  const L=a=>Array.isArray(a)&&a.length?"<ul>"+a.slice(0,6).map(x=>`<li>${esc(x)}</li>`).join("")+"</ul>":"";
+  const v=["BUY","SELL","HOLD"].includes(ai.verdict)?ai.verdict:"HOLD",d=dp(S.metal),k=ai.levels||{};
+  el.innerHTML=`<div class="ai-v"><span class="big" style="font-size:44px;color:${COL[v]}">${v}</span><span>${num(ai.confidence)!=null?Math.round(num(ai.confidence))+"% confident":""} ${ai.horizon?"· "+esc(ai.horizon):""}</span></div>
+  <p>${esc(ai.summary)}</p>
+  ${num(k.entry)||num(k.stop)||num(k.target)?`<div class="grid"><div class="kv"><b>${fmt(num(k.entry),d)}</b><span>AI entry idea</span></div><div class="kv"><b style="color:var(--sell)">${fmt(num(k.stop),d)}</b><span>AI stop idea</span></div><div class="kv"><b style="color:var(--buy)">${fmt(num(k.target),d)}</b><span>AI target idea</span></div></div>`:""}
+  <div class="cols"><div><h3>Reasons</h3>${L(ai.reasons)}</div><div><h3>Risks to watch</h3>${L(ai.risks)}</div></div>
+  <div class="cols"><div><h3 style="color:var(--buy)">Bull case</h3><p>${esc(ai.bullCase)}</p></div><div><h3 style="color:var(--sell)">Bear case</h3><p>${esc(ai.bearCase)}</p></div></div>
+  ${ai.positionAdvice?`<h3>About your position</h3><p>${esc(ai.positionAdvice)}</p>`:""}
+  ${(S.ai.team||[]).length?"<h3>Each agent's vote</h3>"+S.ai.team.map(t=>{const o=t[S.metal];const v=o&&["BUY","SELL","HOLD"].includes(o.verdict)?o.verdict:null;
+    return `<div class="agent"><b>${esc(t.role)}</b> <small>${esc(t.name)} · ${esc(t.model)}</small><br>${v?`<b style="color:${COL[v]}">${v}</b> ${num(o.confidence)!=null?Math.round(num(o.confidence))+"%":""} · ${esc(o.summary||"")}`:`<span class="err">${esc(t.err||"No answer")}</span>`}</div>`}).join(""):""}
+  <p class="mute">Team view from ${new Date(S.ai.at).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"})}${S.ai.dataAt!==S.data.asOf?". The data has changed since then, so ask again.":""}</p>`;
+}
+const ROLES={
+  gemini:["Macro & news strategist","Focus most on the Fed, real yields, the dollar, central-bank and ETF flows, geopolitics and the news flow."],
+  groq:["Technical analyst","Focus most on trend, momentum, RSI, moving averages, support and resistance, and volatility."],
+  openrouter:["Risk manager","Focus most on what could go wrong: event risk, stretched prices, weekend gaps, stop placement and the client's open position. Be the sceptic of the team."]};
+async function runAI(){
+  const st=$("aiStatus"),b=$("aiBtn"),list=agents();
+  if(!list.length){st.innerHTML='<span class="err">Add at least one API key under AI agents first.</span>';$("agentsDet").open=true;return}
+  b.disabled=true;const t0=Date.now();const tick=setInterval(()=>{st.textContent=`${list.length} agent${list.length>1?"s are":" is"} analysing… ${Math.round((Date.now()-t0)/1000)}s`},1000);
+  const one='{"verdict":"BUY|SELL|HOLD","confidence":0-100,"horizon":"e.g. 1-3 weeks","summary":"2-3 plain sentences","reasons":["..."],"risks":["..."],"bullCase":"one sentence","bearCase":"one sentence","levels":{"entry":n,"stop":n,"target":n},"positionAdvice":"advice on the trader\'s open position, or empty string if none"}';
+  const base=`You are a veteran precious-metals swing trader working in a team of AI agents. Your client trades gold and silver only at 1:1 leverage (no margin, so no forced close-out; SELL means close longs, shorting only if unleveraged). Below is the current market data, the output of a rules-based signal engine, the time context and the client's account. Form your OWN independent judgement for each metal for a horizon of days to a few weeks. Weigh trend, momentum, overbought/oversold, support/resistance, the dollar, real yields and the Fed, ETF and central-bank flows, news, the gold/silver ratio, upcoming high-impact events and the time (session, weekend, holidays). The team's majority vote is the FINAL decision the client acts on and is alerted about; the rules engine is only a second opinion. Do not just copy it: disagree when the evidence says so. Prefer HOLD when the edge is unclear or event risk is high. Levels must keep the stop at a sensible distance (about 1.5-3 ATR). Write plainly for a non-expert. If dataIsSample is true, say the data is only a sample.`;
+  const data=ctx();
+  const res=await Promise.allSettled(list.map(a=>{
+    const role=list.length>1?ROLES[a.id]:["Senior trader","Cover every angle."];
+    const prompt=`${base}\nYOUR ROLE: ${role[0]}. ${role[1]}\nDATA:\n${data}\nReturn ONLY JSON, no other text: {"gold":${one},"silver":${one}}`;
+    return callAgent(a.id,[{role:"user",content:prompt}],{}).then(r=>parseJSON(r.text));
+  }));
+  clearInterval(tick);b.disabled=false;
+  const team=list.map((a,i)=>({id:a.id,name:PROV[a.id].name,model:a.model,role:list.length>1?ROLES[a.id][0]:"Senior trader",
+    ok:res[i].status==="fulfilled"&&res[i].value&&(res[i].value.gold||res[i].value.silver),
+    r:res[i].status==="fulfilled"?res[i].value:null,err:res[i].status==="rejected"?String(res[i].reason&&res[i].reason.message||res[i].reason):"No usable answer"}));
+  const good=team.filter(t=>t.ok);
+  if(!good.length){st.innerHTML=`<span class="err">No agent answered. ${esc(team.map(t=>t.name+": "+t.err).join(" · "))}</span>`;return}
+  S.ai={gold:vote("gold",good),silver:vote("silver",good),team:team.map(t=>({name:t.name,model:t.model,role:t.role,ok:!!t.ok,err:t.ok?"":t.err,
+    gold:t.r&&t.r.gold?{verdict:t.r.gold.verdict,confidence:t.r.gold.confidence,summary:t.r.gold.summary}:null,
+    silver:t.r&&t.r.silver?{verdict:t.r.silver.verdict,confidence:t.r.silver.confidence,summary:t.r.silver.summary}:null})),
+    at:new Date().toISOString(),dataAt:S.data.asOf};
+  save();render();st.textContent=good.length<team.length?`${team.length-good.length} agent(s) failed: ${team.filter(t=>!t.ok).map(t=>t.name+": "+t.err).join(" · ")}`:"";
+  checkAlerts();
+}
+function vote(m,good){
+  const ops=good.map(t=>({...t.r[m],who:t.name,role:t.role})).filter(o=>o&&["BUY","SELL","HOLD"].includes(o.verdict));
+  if(!ops.length)return null;
+  const c={BUY:0,SELL:0,HOLD:0};ops.forEach(o=>c[o.verdict]++);
+  const top=Object.keys(c).sort((a,b)=>c[b]-c[a])[0];
+  const win=c[top]>ops.length/2?top:"HOLD";
+  const maj=ops.filter(o=>o.verdict===win);const pick=maj.length?maj:ops;
+  const med=k=>{const v=pick.map(o=>num(o.levels&&o.levels[k])).filter(x=>x!=null).sort((a,b)=>a-b);return v.length?v[Math.floor(v.length/2)]:null};
+  const avg=pick.reduce((s,o)=>s+(num(o.confidence)??50),0)/pick.length;
+  const uniq=a=>[...new Set(a.filter(Boolean).map(String))];
+  const tally=`${c.BUY} BUY · ${c.HOLD} HOLD · ${c.SELL} SELL`;
+  return {verdict:win,confidence:Math.round(avg*(maj.length?maj.length/ops.length:.5)),horizon:pick[0].horizon,
+    summary:(ops.length>1?(c[top]>ops.length/2?`${c[win]} of ${ops.length} agents say ${win} (${tally}). `:`No majority (${tally}), so the team says HOLD. `):"")+(pick[0].summary||""),
+    reasons:uniq(pick.flatMap(o=>(o.reasons||[]).slice(0,2))).slice(0,6),risks:uniq(ops.flatMap(o=>(o.risks||[]).slice(0,2))).slice(0,6),
+    bullCase:pick[0].bullCase,bearCase:(ops.find(o=>/risk/i.test(o.role))||pick[0]).bearCase,
+    levels:{entry:med("entry"),stop:med("stop"),target:med("target")},
+    positionAdvice:(ops.find(o=>/risk/i.test(o.role)&&o.positionAdvice)||pick.find(o=>o.positionAdvice)||{}).positionAdvice||""};
+}
+
+/* ---------- alerts ---------- */
+let db=null,actx=null;
+function signals(){
+  const o={};for(const m of ["gold","silver"]){const A=analyse(m);if(!A)continue;const C=combine(A);
+    o[m]={signal:C.final,rules:A.act,ai:C.ai||null,score:Math.round(A.score),price:A.m.price,why:C.why||A.notes[0]||""}}
+  return o;
+}
+window.metalsSignal=(data,ai,mode)=>{const keep=[S.data,S.ai,S.sample,S.set.mode];S.set.mode=mode||"ai";S.data=clean(data);S.ai=ai?{...ai,at:new Date().toISOString(),dataAt:S.data.asOf}:null;S.sample=false;
+  try{return signals()}finally{[S.data,S.ai,S.sample,S.set.mode]=keep}};
+let alarmT=null,wake=null;
+function unlock(){try{if(!actx){const A=window.AudioContext||window.webkitAudioContext;if(A)actx=new A()}if(actx&&actx.state==="suspended")actx.resume()}catch(e){}}
+function tone(){try{if(!actx)return;const t=actx.currentTime;
+  [0,.25,.5].forEach((d,i)=>{const o=actx.createOscillator(),g=actx.createGain();o.type="square";o.frequency.value=[880,1175,1568][i];g.gain.setValueAtTime(.0001,t+d);g.gain.exponentialRampToValueAtTime(.35,t+d+.02);g.gain.exponentialRampToValueAtTime(.0001,t+d+.22);o.connect(g).connect(actx.destination);o.start(t+d);o.stop(t+d+.23)})}catch(e){}}
+function stopAlarm(){if(alarmT){clearInterval(alarmT);alarmT=null}}
+function alarm(){if(!S.sound)return;stopAlarm();let n=0;const go=()=>{tone();try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(e){}if(++n>=20)stopAlarm()};go();alarmT=setInterval(go,3000)}
+async function keepAwake(){try{if(S.always&&navigator.wakeLock&&!document.hidden)wake=await navigator.wakeLock.request("screen")}catch(e){}}
+function showBar(items){
+  const b=$("alertBar"),top=items[0];
+  b.style.background=top.to==="BUY"?"var(--buy)":"var(--sell)";
+  b.innerHTML=`<span>${items.map(a=>`${a.metal==="gold"?"Gold":"Silver"} turned ${a.to} at ${fmt(a.price,dp(a.metal))}`).map(esc).join("<br>")}</span><button id="aDismiss">Stop alarm</button>`;
+  b.hidden=false;$("aDismiss").onclick=()=>{b.hidden=true;stopAlarm()};
+}
+async function checkAlerts(){
+  if(S.sample)return;
+  const sig=signals(),fired=[],now=new Date().toISOString();
+  for(const m in sig){
+    const prev=S.alertState[m]&&S.alertState[m].signal,cur=sig[m].signal;
+    if(prev===cur)continue;
+    const ev={metal:m,from:prev||"none",to:cur,price:sig[m].price,score:sig[m].score,rules:sig[m].rules,ai:sig[m].ai,why:sig[m].why,at:now,source:"page"};
+    S.alertState[m]={signal:cur,price:sig[m].price,at:now};
+    if(cur!=="HOLD")fired.push(ev);
+    if(cur!=="HOLD"||prev==="BUY"||prev==="SELL"){
+      if(db){try{await db.doc("alertlog/"+Date.now()+"-"+m).set(ev)}catch(e){}}
+      else{S.localLog.unshift(ev);S.localLog=S.localLog.slice(0,30);renderLog(S.localLog)}
+    }
+  }
+  save();
+  if(db){try{await db.doc("alerts/state").set(S.alertState)}catch(e){}}
+  if(fired.length){showBar(fired);alarm();tgSend(fired.map(a=>`${a.metal==="gold"?"Gold":"Silver"} turned ${a.to} at ${fmt(a.price,dp(a.metal))} (score ${a.score>=0?"+":""}${a.score}). ${a.why}`).join("\n"))}
+}
+function renderLog(list){
+  $("aLog").innerHTML=list.length?list.map(a=>{const c=a.to==="BUY"?"var(--buy)":a.to==="SELL"?"var(--sell)":"var(--hold)";
+    return `<li><b style="color:${c}">${esc(a.metal==="gold"?"Gold":"Silver")} → ${esc(a.to)}</b> <small>from ${esc(a.from)}</small> · ${fmt(num(a.price),dp(a.metal))}
+    <br><small>${esc(new Date(a.at).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"}))} · ${a.source==="scheduled"?"scheduled check":"this page"}${a.why?" · "+esc(a.why):""}</small></li>`}).join(""):'<li class="mute">No alerts yet. They appear after live data is fetched.</li>';
+}
+async function initDb(){
+  db=await window.claude.use("db");
+  if(!db){$("aStore").textContent="Alert history is saved on this device only.";renderLog(S.localLog);return}
+  $("aStore").textContent="Alert history is saved to your account and shared with the scheduled phone checks.";
+  const t=setTimeout(()=>{$("aStore").textContent="Could not load alert history yet."},10000);
+  try{const st=await db.doc("alerts/state").get();if(st.exists&&!st.metadata?.fromCache){const d=st.data();S.alertState={...d};save()}}catch(e){}
+  try{db.collection("alertlog").orderBy("at","desc").limit(30).onSnapshot(q=>{clearTimeout(t);renderLog(q.docs.map(d=>d.data()))},()=>clearTimeout(t))}catch(e){clearTimeout(t)}
+}
+
+/* ---------- chat ---------- */
+const chat=[];
+async function ask(ev){
+  ev.preventDefault();
+  const q=$("chatQ").value.trim();if(!q)return;
+  const box=$("chat");
+  if(!sampleFn){box.insertAdjacentHTML("beforeend",'<p class="err">Add at least one API key under AI agents first.</p>');$("agentsDet").open=true;return}
+  const u=document.createElement("div");u.className="msg u";u.textContent=q;box.appendChild(u);
+  const a=document.createElement("div");a.className="msg a";a.textContent="Thinking…";box.appendChild(a);
+  $("chatQ").value="";$("chatSend").disabled=true;
+  const first=chat.length===0;
+  chat.push({role:"user",content:(first?`You are a veteran gold and silver trader advising a client who trades only at 1:1 leverage (no margin). Answer briefly and plainly, give concrete prices where useful, mention risks, and say when the honest answer is to wait. Here is the current data, signals and the client's account:\n${ctx()}\n\nQuestion: `:`(Updated data: ${ctx()})\n\nQuestion: `)+q});
+  const web=$("chatWeb").checked;
+  try{
+    const r=await sampleFn(chat,{webSearch:web,onText:({text})=>{a.textContent=text}});
+    a.textContent=r.text;chat.push({role:"assistant",content:r.text});
+    if(r.sources&&r.sources.length){const s=document.createElement("div");s.className="mute";s.style.fontSize="13px";
+      for(const x of r.sources.slice(0,6))if(/^https?:\/\//.test(x.url||"")){const l=document.createElement("a");l.href=x.url;l.target="_blank";l.rel="noopener";l.textContent=x.title||x.url;s.appendChild(l);s.appendChild(document.createTextNode(" · "))}
+      a.appendChild(s)}
+  }catch(e){chat.pop();a.textContent=e&&e.code==="rate_limited"?"Too many requests. Wait a few minutes.":(e&&e.message)||"Request failed."}
+  finally{$("chatSend").disabled=false}
+}
+
+/* ---------- live data via Claude web search ---------- */
+const PROMPT=()=>`Now is ${new Date().toISOString()} (UTC). You are a precious-metals market data assistant. Use web search to collect CURRENT data for spot gold (XAU/USD) and spot silver (XAG/USD), then return ONLY a JSON object with exactly this shape:
+{"asOf":"ISO time of the latest price you found",
+"gold":{"price":n,"chg1w_pct":n,"chg1m_pct":n,"sma20":n,"sma50":n,"sma200":n,"rsi14":n,"atr14":n,"high52w":n,"low52w":n,"support":n,"resistance":n},
+"silver":{same keys},
+"dxy":{"value":n,"trend":"up|down|flat","chg1m_pct":n},
+"us10y":{"value":n,"trend":"up|down|flat","chg1m_bp":n},
+"fed":{"bias":"cutting|holding|hiking","nextMeeting":"YYYY-MM-DD"},
+"etfFlows":"inflow|outflow|flat","centralBanks":"buying|neutral|selling",
+"events":[{"name":"US CPI","date":"ISO UTC datetime","impact":"high|medium"}],
+"news":[{"title":"","source":"","url":"https://...","metal":"gold|silver|both|macro","sentiment":-2..2}],
+"sources":[{"title":"","url":"https://..."}]}
+Rules: prices in USD per troy ounce, spot. Daily technicals (20/50/200-day simple moving averages, RSI 14, ATR 14 in USD) from technical-analysis pages such as Investing.com, Barchart or TradingView, or computed from recent daily closes you found. support/resistance = nearest key levels quoted by analysts. trend = direction over the last month. events = high-impact US releases and Fed events in the next 7 days (CPI, PCE, payrolls, FOMC decision, Fed chair speech). news = 6 to 12 headlines from the last 48 hours on gold, silver, the Fed, the dollar or yields; sentiment is the effect on precious metals from -2 (very bearish) to +2 (very bullish). Use null for any number you cannot find from a source of the last few days. Never invent numbers. List the URLs you used in sources.`;
+
+let sampleFn=null,pending=false;
+/* ---------- AI providers (user's own keys) ---------- */
+const PROV={
+  gemini:{name:"Google Gemini",keyUrl:"https://aistudio.google.com/apikey",note:"Free key. Also searches the web for live data."},
+  groq:{name:"Groq",keyUrl:"https://console.groq.com/keys",note:"Free key. Very fast open models."},
+  openrouter:{name:"OpenRouter",keyUrl:"https://openrouter.ai/keys",note:"Free key. Uses its free models only."}};
+const GEM="https://generativelanguage.googleapis.com/v1beta/";
+const agents=()=>Object.keys(PROV).filter(id=>S.keys[id]&&S.models[id]).map(id=>({id,model:S.models[id]}));
+function parseJSON(t){t=String(t||"").replace(/```(?:json)?/gi,"");const i=t.indexOf("{"),j=t.lastIndexOf("}");if(i<0||j<=i)throw new Error("Answer was not JSON");return JSON.parse(t.slice(i,j+1))}
+async function http(url,opt){const r=await fetch(url,opt);const tx=await r.text();let j=null;try{j=JSON.parse(tx)}catch(e){}
+  if(!r.ok)throw new Error((j&&(j.error&&(j.error.message||j.error)||j.message))||("HTTP "+r.status));return j}
+async function listModels(id){
+  const k=S.keys[id];
+  if(id==="gemini"){const j=await http(GEM+"models?pageSize=200",{headers:{"x-goog-api-key":k}});
+    const ms=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes("generateContent")&&/gemini/.test(m.name)&&!/image|tts|audio|live|embed|vision|learnlm|nano/i.test(m.name)).map(m=>m.name.replace(/^models\//,""));
+    const pref=ms.filter(n=>/flash/.test(n)&&!/lite|exp|preview/.test(n)).sort().reverse();return [...pref,...ms.filter(n=>!pref.includes(n))]}
+  if(id==="groq"){const j=await http("https://api.groq.com/openai/v1/models",{headers:{Authorization:"Bearer "+k}});
+    const ms=(j.data||[]).map(m=>m.id).filter(n=>!/whisper|guard|tts|playai|orpheus|prompt/i.test(n));
+    const rank=n=>/gpt-oss-120b/.test(n)?0:/70b|qwen3|kimi/.test(n)?1:/compound/.test(n)?3:2;return ms.sort((a,b)=>rank(a)-rank(b))}
+  if(id==="openrouter"){const j=await http("https://openrouter.ai/api/v1/models");
+    const ms=(j.data||[]).map(m=>m.id).filter(n=>/:free$/.test(n));
+    const rank=n=>/deepseek/.test(n)?0:/qwen|llama-3\.3|gpt-oss/.test(n)?1:/llama|gemma|mistral/.test(n)?2:3;return ms.sort((a,b)=>rank(a)-rank(b))}
+}
+async function callAgent(id,msgs,opt){
+  const k=S.keys[id],model=S.models[id];
+  if(id==="gemini"){
+    const body={contents:msgs.map(m=>({role:m.role==="assistant"?"model":"user",parts:[{text:m.content}]})),generationConfig:{temperature:.3}};
+    if(opt.search)body.tools=[{google_search:{}}];
+    const j=await http(GEM+"models/"+encodeURIComponent(model)+":generateContent",{method:"POST",headers:{"content-type":"application/json","x-goog-api-key":k},body:JSON.stringify(body)});
+    const c=(j.candidates||[])[0]||{};const text=((c.content&&c.content.parts)||[]).map(p=>p.text||"").join("");
+    const sources=((c.groundingMetadata&&c.groundingMetadata.groundingChunks)||[]).map(g=>g.web&&{url:g.web.uri,title:g.web.title}).filter(Boolean);
+    if(!text)throw new Error("Empty answer"+(c.finishReason?" ("+c.finishReason+")":""));return {text,sources}}
+  const url=id==="groq"?"https://api.groq.com/openai/v1/chat/completions":"https://openrouter.ai/api/v1/chat/completions";
+  const j=await http(url,{method:"POST",headers:{"content-type":"application/json",Authorization:"Bearer "+k},body:JSON.stringify({model,messages:msgs,temperature:.3})});
+  const text=j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content;if(!text)throw new Error("Empty answer");return {text,sources:[]}
+}
+function searchAgent(){if(S.keys.gemini&&S.models.gemini)return "gemini";return null}
+function buildSample(){
+  const list=agents();sampleFn=null;if(!list.length)return;
+  const pick=web=>web&&searchAgent()?searchAgent():list[0].id;
+  sampleFn=async(input,o={})=>{const msgs=typeof input==="string"?[{role:"user",content:input}]:input;const id=pick(o.webSearch);
+    const r=await callAgent(id,msgs,{search:o.webSearch&&id==="gemini"});o.onText&&o.onText({text:r.text});return r};
+  sampleFn.json=async(p,o={})=>{if(o.webSearch&&!searchAgent())throw new Error("Live data needs the Gemini agent: add a free Gemini key under AI agents.");
+    const r=await sampleFn(p,o);const v=parseJSON(r.text);
+    if(r.sources&&r.sources.length&&v&&typeof v==="object"){v.sources=[...(Array.isArray(v.sources)?v.sources:[]),...r.sources].slice(0,20)}return v};
+}
+function renderAgents(){
+  $("agentCfg").innerHTML=Object.keys(PROV).map(id=>`<div class="agent"><b>${PROV[id].name}</b> <small>· ${esc(ROLES[id][0])} · ${PROV[id].note} <a href="${PROV[id].keyUrl}" target="_blank" rel="noopener">Get a free key</a></small>
+    <div class="form"><div><label for="k_${id}">API key</label><input id="k_${id}" data-k="${id}" type="password" autocomplete="off" value="${esc(S.keys[id])}"></div>
+    <div><label for="m_${id}">Model</label><select id="m_${id}" data-m="${id}"><option value="${esc(S.models[id])}">${esc(S.models[id]||"Add a key first")}</option></select></div></div>
+    <p class="mute" id="st_${id}">${S.keys[id]?(S.models[id]?"Ready.":"Checking…"):"Not added."}</p></div>`).join("");
+}
+async function connect(id){
+  const st=$("st_"+id),sel=$("m_"+id);
+  if(!S.keys[id]){S.models[id]="";save();buildSample();st.textContent="Not added.";sel.innerHTML='<option value="">Add a key first</option>';return}
+  st.textContent="Checking key…";
+  try{const ms=await listModels(id);if(!ms||!ms.length)throw new Error("No usable models found for this key");
+    if(!ms.includes(S.models[id]))S.models[id]=ms[0];
+    sel.innerHTML=ms.slice(0,60).map(m=>`<option value="${esc(m)}"${m===S.models[id]?" selected":""}>${esc(m)}</option>`).join("");
+    st.textContent=`Connected. ${ms.length} models available.`;
+  }catch(e){S.models[id]="";st.innerHTML=`<span class="err">Could not connect: ${esc(e.message)}</span>`}
+  save();buildSample();
+}
+$("agentCfg").addEventListener("change",e=>{const k=e.target.dataset.k,m=e.target.dataset.m;
+  if(k){S.keys[k]=e.target.value.trim();connect(k)}
+  if(m){S.models[m]=e.target.value;save();buildSample()}});
+/* ---------- Telegram ---------- */
+function tgSend(text){
+  if(!S.tg.tok||!S.tg.chat)return Promise.resolve(false);
+  const body=new URLSearchParams({chat_id:S.tg.chat,text:"Gold & silver signals\n"+text});
+  return fetch("https://api.telegram.org/bot"+encodeURIComponent(S.tg.tok)+"/sendMessage",{method:"POST",body,mode:"no-cors"}).then(()=>true,()=>false);
+}
+$("tgTok").value=S.tg.tok;$("tgChat").value=S.tg.chat;
+$("tgTok").onchange=()=>{S.tg.tok=$("tgTok").value.trim();save()};
+$("tgChat").onchange=()=>{S.tg.chat=$("tgChat").value.trim();save()};
+$("tgTest").onclick=async()=>{const ok=await tgSend("Test alert. If you see this, phone alerts work.");$("tgSt").textContent=ok?"Sent. Check Telegram on your phone.":"Add the bot token and chat ID first, or check your connection."};
+$("tgFind").onclick=async()=>{const st=$("tgSt");if(!S.tg.tok){st.textContent="Add the bot token first.";return}
+  try{const j=await http("https://api.telegram.org/bot"+encodeURIComponent(S.tg.tok)+"/getUpdates");const u=(j.result||[]).reverse().find(x=>x.message&&x.message.chat);
+    if(!u){st.textContent="No messages yet. Send any message to your bot in Telegram, then tap again.";return}
+    S.tg.chat=String(u.message.chat.id);$("tgChat").value=S.tg.chat;save();st.textContent="Chat ID found and saved. Tap Send test message.";
+  }catch(e){st.textContent="Could not read it automatically ("+e.message+"). Open api.telegram.org/bot<token>/getUpdates in your browser and copy the chat id."}};
+async function refresh(){
+  const b=$("refresh"),st=$("status");
+  if(!sampleFn&&pending){st.textContent="Still connecting to Claude… try again in a few seconds.";return}
+  if(!sampleFn||!searchAgent()){st.innerHTML='<span class="err">Add a free Gemini key under AI agents to get live data, or enter numbers by hand under Settings.</span>';$("agentsDet").open=true;return}
+  b.disabled=true;const t0=Date.now();const tick=setInterval(()=>{st.textContent=`Gemini is searching markets and news… ${Math.round((Date.now()-t0)/1000)}s`},1000);
+  try{
+    const res=await sampleFn.json(PROMPT(),{webSearch:true,modelTier:"default"});
+    const d=clean(res||{});
+    if(!d.gold.price&&!d.silver.price)throw {message:"No prices came back. Try again in a minute."};
+    S.data=d;S.sample=false;S.fetchedAt=new Date().toISOString();save();render();
+    st.textContent=`Updated ${new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}. Refresh before each trade.`;
+    await runAI();checkAlerts();
+  }catch(e){
+    st.innerHTML=`<span class="err">${e&&e.code==="rate_limited"?"Too many requests. Wait a few minutes.":e&&e.code==="not_granted"?"Permission was not given for live data.":esc(e&&e.message||"Fetch failed.")}</span>`;
+  }finally{clearInterval(tick);b.disabled=false}
+}
+
+/* ---------- events ---------- */
+$("mGold").onclick=()=>{S.metal="gold";save();render()};
+$("mSilver").onclick=()=>{S.metal="silver";save();render()};
+$("refresh").onclick=refresh;
+$("aiBtn").onclick=runAI;
+function alwaysUI(){
+  const b=$("always"),st=$("alwaysSt");
+  b.textContent=S.always?"Stop 24/7 mode":"Start 24/7 mode";b.style.background=S.always?"var(--sell)":"var(--acc)";
+  if(!S.always){st.textContent="Off. Tap Start to have the AI check automatically and sound an alarm on BUY or SELL.";return}
+  const last=S.fetchedAt?new Date(S.fetchedAt).getTime():0,mins=Math.max(0,Math.round((last+S.every*36e5-Date.now())/6e4));
+  st.textContent=(timeCtx(S.data).closed?"On. The market is closed, so checks pause until it reopens.":`On. Next check in about ${mins} min.`)+(last?` Last check ${new Date(last).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}.`:"")+(actx&&actx.state==="running"?"":" Tap anywhere on the page to arm the alarm sound.");
+}
+function tick(){alwaysUI();if(!S.always||!sampleFn||$("refresh").disabled||timeCtx(S.data).closed)return;
+  const last=S.fetchedAt?new Date(S.fetchedAt).getTime():0;if(Date.now()-last>=S.every*36e5)refresh()}
+$("always").onclick=()=>{unlock();S.always=!S.always;save();if(S.always){keepAwake();tone();tick()}else{try{wake&&wake.release()}catch(e){}}alwaysUI();render()};
+$("aAuto").value=String(S.every);$("aAuto").onchange=()=>{S.every=+$("aAuto").value;save();alwaysUI()};
+$("aSound").checked=S.sound;$("aSound").onchange=()=>{S.sound=$("aSound").checked;save();if(!S.sound)stopAlarm()};
+document.addEventListener("click",()=>{unlock();setTimeout(alwaysUI,300)},{capture:true});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){keepAwake();tick()}});
+setInterval(tick,30000);
+$("chatF").addEventListener("submit",ask);
+const posIn=()=>{S.pos[S.metal]={e:$("pEntry").value,q:$("pQty").value};save();const A=analyse(S.metal);if(A)$("posOut").innerHTML=posAdvice(A)};
+$("pEntry").oninput=posIn;$("pQty").oninput=posIn;
+const setIn=()=>{S.set={acc:num($("sAcc").value)||10000,risk:Math.min(10,num($("sRisk").value)||1),buy:num($("sBuy").value)??30,sell:num($("sSell").value)??-30,mode:$("sMode").value};save();render()};
+for(const id of ["sAcc","sRisk","sBuy","sSell","sMode"])$(id).onchange=setIn;
+$("manual").addEventListener("change",e=>{const f=e.target.dataset.f;if(!f)return;S.data[S.metal][f]=num(e.target.value);S.data.asOf=new Date().toISOString();save();render()});
+
+render();renderLog(S.localLog);alwaysUI();
+setInterval(render,5*60*1000);
+renderAgents();buildSample();
+if(!agents().length)$("agentsDet").open=true;
+for(const id of Object.keys(PROV))if(S.keys[id])connect(id);
+$("aStore").textContent="Alert history is saved in this browser on this device.";
+setTimeout(tick,1500);
+}
+</script>
+</body></html>
