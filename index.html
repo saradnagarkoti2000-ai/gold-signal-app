@@ -423,7 +423,7 @@ async function runAI(){
     return callAgent(a.id,[{role:"user",content:prompt}],{json:true}).then(r=>r.json);
   }));
   clearInterval(tick);b.disabled=false;
-  const team=list.map((a,i)=>({id:a.id,name:PROV[a.id].name,model:a.model,role:list.length>1?ROLES[a.id][0]:"Senior trader",
+  const team=list.map((a,i)=>({id:a.id,name:PROV[a.id].name,model:S.models[a.id]||a.model,role:list.length>1?ROLES[a.id][0]:"Senior trader",
     ok:res[i].status==="fulfilled"&&res[i].value&&(res[i].value.gold||res[i].value.silver),
     r:res[i].status==="fulfilled"?res[i].value:null,err:res[i].status==="rejected"?String(res[i].reason&&res[i].reason.message||res[i].reason):"No usable answer"}));
   const good=team.filter(t=>t.ok);
