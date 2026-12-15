@@ -427,12 +427,12 @@ async function runAI(){
     ok:res[i].status==="fulfilled"&&res[i].value&&(res[i].value.gold||res[i].value.silver),
     r:res[i].status==="fulfilled"?res[i].value:null,err:res[i].status==="rejected"?String(res[i].reason&&res[i].reason.message||res[i].reason):"No usable answer"}));
   const good=team.filter(t=>t.ok);
-  if(!good.length){st.innerHTML=`<span class="err">No agent answered. ${esc(team.map(t=>t.name+": "+t.err).join(" · "))}</span>`;return}
+  if(!good.length){st.innerHTML=`<span class="err">No agent answered. ${esc(team.map(t=>(t.err.startsWith(t.name)?t.err:t.name+": "+t.err)).join(" · "))}</span>`;return}
   S.ai={gold:vote("gold",good),silver:vote("silver",good),team:team.map(t=>({name:t.name,model:t.model,role:t.role,ok:!!t.ok,err:t.ok?"":t.err,
     gold:t.r&&t.r.gold?{verdict:t.r.gold.verdict,confidence:t.r.gold.confidence,summary:t.r.gold.summary}:null,
     silver:t.r&&t.r.silver?{verdict:t.r.silver.verdict,confidence:t.r.silver.confidence,summary:t.r.silver.summary}:null})),
     at:new Date().toISOString(),dataAt:S.data.asOf};
-  save();render();st.textContent=good.length<team.length?`${team.length-good.length} agent(s) failed: ${team.filter(t=>!t.ok).map(t=>t.name+": "+t.err).join(" · ")}`:"";
+  save();render();st.textContent=good.length<team.length?`${team.length-good.length} agent(s) failed: ${team.filter(t=>!t.ok).map(t=>(t.err.startsWith(t.name)?t.err:t.name+": "+t.err)).join(" · ")}`:"";
   checkAlerts();
 }
 function vote(m,good){
@@ -560,7 +560,8 @@ async function listModels(id){
   const k=S.keys[id];
   if(id==="gemini"){const j=await http(GEM+"models?pageSize=200",{headers:{"x-goog-api-key":k}});
     const ms=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes("generateContent")&&/gemini/.test(m.name)&&!/image|tts|audio|live|embed|vision|learnlm|nano/i.test(m.name)).map(m=>m.name.replace(/^models\//,""));
-    const pref=ms.filter(n=>/flash/.test(n)&&!/lite|exp|preview/.test(n)).sort().reverse();return [...pref,...ms.filter(n=>!pref.includes(n))]}
+    const rank=n=>/^gemini-[\d.]+-flash$/.test(n)?0:/^gemini-[\d.]+-flash-lite$/.test(n)?1:/flash/.test(n)&&!/exp|preview|omni/.test(n)?2:/flash/.test(n)?3:4;
+    return ms.sort((a,b)=>rank(a)-rank(b)||b.localeCompare(a,undefined,{numeric:true}))}
   if(id==="groq"){const j=await http("https://api.groq.com/openai/v1/models",{headers:{Authorization:"Bearer "+k}});
     const ms=(j.data||[]).map(m=>m.id).filter(n=>!/whisper|guard|tts|playai|orpheus|prompt/i.test(n));
     const rank=n=>/gpt-oss-120b/.test(n)?0:/70b|qwen3|kimi/.test(n)?1:/compound/.test(n)?3:2;return ms.sort((a,b)=>rank(a)-rank(b))}
@@ -568,8 +569,8 @@ async function listModels(id){
     const ms=(j.data||[]).map(m=>m.id).filter(n=>/:free$/.test(n));
     const rank=n=>/deepseek/.test(n)?0:/qwen|llama-3\.3|gpt-oss/.test(n)?1:/llama|gemma|mistral/.test(n)?2:3;return ms.sort((a,b)=>rank(a)-rank(b))}
 }
-async function callAgent(id,msgs,opt){
-  const k=S.keys[id],model=S.models[id];
+async function callOne(id,model,msgs,opt){
+  const k=S.keys[id];
   if(id==="gemini"){
     const body={contents:msgs.map(m=>({role:m.role==="assistant"?"model":"user",parts:[{text:m.content}]})),generationConfig:{temperature:.3}};
     if(opt.search)body.tools=[{google_search:{}}];
@@ -581,12 +582,31 @@ async function callAgent(id,msgs,opt){
   const j=await http(url,{method:"POST",headers:{"content-type":"application/json",Authorization:"Bearer "+k},body:JSON.stringify({model,messages:msgs,temperature:.3})});
   const text=j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content;if(!text)throw new Error("Empty answer");return {text,sources:[]}
 }
-function searchAgent(){if(S.keys.gemini&&S.models.gemini)return "gemini";return null}
+const badModel=e=>/limit: ?0\b|not found|not supported|not available|no longer|deprecated|does not exist|decommission|model_not_found|unknown model/i.test(String(e&&e.message||e));
+function shortErr(id,e){const m=String(e&&e.message||e);
+  if(/quota|rate.?limit|429|exceeded|too many/i.test(m))return `${PROV[id].name}: free limit reached${/per day/i.test(m)?" for today":""}`;
+  return `${PROV[id].name}: ${m.split(/\. |\n/)[0].slice(0,140)}`}
+async function callAgent(id,msgs,opt){
+  const list=[...new Set([S.models[id],...((S.lists&&S.lists[id])||[])].filter(Boolean))].slice(0,6);let last;
+  for(const model of list){
+    try{const r=await callOne(id,model,msgs,opt);
+      if(model!==S.models[id]){S.models[id]=model;save();const sel=$("m_"+id);if(sel)sel.value=model}
+      return r}
+    catch(e){last=e;if(!badModel(e))break}
+  }
+  throw new Error(shortErr(id,last||"no model available"));
+}
+const groqSearch=()=>{const l=(S.lists&&S.lists.groq)||[];return l.find(m=>m==="groq/compound")||l.find(m=>/compound/.test(m))||null};
+const searchIds=()=>[S.keys.gemini&&S.models.gemini?"gemini":null,S.keys.groq&&groqSearch()?"groq":null].filter(Boolean);
+function searchAgent(){return searchIds()[0]||null}
 function buildSample(){
   const list=agents();sampleFn=null;if(!list.length)return;
   const pick=web=>web&&searchAgent()?searchAgent():list[0].id;
-  sampleFn=async(input,o={})=>{const msgs=typeof input==="string"?[{role:"user",content:input}]:input;const id=pick(o.webSearch);
-    const r=await callAgent(id,msgs,{search:o.webSearch&&id==="gemini"});o.onText&&o.onText({text:r.text});return r};
+  sampleFn=async(input,o={})=>{const msgs=typeof input==="string"?[{role:"user",content:input}]:input;
+    if(o.webSearch&&searchIds().length){const errs=[];
+      for(const id of searchIds()){try{const r=id==="groq"?await callOne("groq",groqSearch(),msgs,{}).catch(e=>{throw new Error(shortErr("groq",e))}):await callAgent(id,msgs,{search:true});o.onText&&o.onText({text:r.text});return r}catch(e){errs.push(e.message)}}
+      throw new Error(errs.join(" · ")+(S.keys.groq?"":". Tip: add a free Groq key too, as its compound model can also search the web."))}
+    const id=pick(false);const r=await callAgent(id,msgs,{});o.onText&&o.onText({text:r.text});return r};
   sampleFn.json=async(p,o={})=>{if(o.webSearch&&!searchAgent())throw new Error("Live data needs the Gemini agent: add a free Gemini key under AI agents.");
     const r=await sampleFn(p,o);const v=parseJSON(r.text);
     if(r.sources&&r.sources.length&&v&&typeof v==="object"){v.sources=[...(Array.isArray(v.sources)?v.sources:[]),...r.sources].slice(0,20)}return v};
@@ -602,6 +622,7 @@ async function connect(id){
   if(!S.keys[id]){S.models[id]="";save();buildSample();st.textContent="Not added.";sel.innerHTML='<option value="">Add a key first</option>';return}
   st.textContent="Checking key…";
   try{const ms=await listModels(id);if(!ms||!ms.length)throw new Error("No usable models found for this key");
+    S.lists=S.lists||{};S.lists[id]=ms;
     if(!ms.includes(S.models[id]))S.models[id]=ms[0];
     sel.innerHTML=ms.slice(0,60).map(m=>`<option value="${esc(m)}"${m===S.models[id]?" selected":""}>${esc(m)}</option>`).join("");
     st.textContent=`Connected. ${ms.length} models available.`;
@@ -630,7 +651,7 @@ async function refresh(){
   const b=$("refresh"),st=$("status");
   if(!sampleFn&&pending){st.textContent="Still connecting to Claude… try again in a few seconds.";return}
   if(!sampleFn||!searchAgent()){st.innerHTML='<span class="err">Add a free Gemini key under AI agents to get live data, or enter numbers by hand under Settings.</span>';$("agentsDet").open=true;return}
-  b.disabled=true;const t0=Date.now();const tick=setInterval(()=>{st.textContent=`Gemini is searching markets and news… ${Math.round((Date.now()-t0)/1000)}s`},1000);
+  b.disabled=true;const t0=Date.now();const tick=setInterval(()=>{st.textContent=`Searching markets and news… ${Math.round((Date.now()-t0)/1000)}s`},1000);
   try{
     const res=await sampleFn.json(PROMPT(),{webSearch:true,modelTier:"default"});
     const d=clean(res||{});
