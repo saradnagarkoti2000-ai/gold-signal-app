@@ -160,6 +160,14 @@ section{box-shadow:0 1px 0 #ffffff08 inset}
 <section><h2>Appearance</h2>
 <div class="themes" role="group" aria-label="Theme"><button data-theme-set="auto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 010 16z" fill="currentColor"/></svg>Auto</button><button data-theme-set="light"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>Light</button><button data-theme-set="dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/></svg>Dark</button></div>
 <p class="mute" style="margin-bottom:0">Auto follows your phone's light or dark mode.</p></section>
+<section><h2>24/7 cloud checker</h2>
+<p class="mute" style="margin-top:-6px">A free checker on GitHub runs every 30 minutes, even when your phone is off. It sends Telegram alerts and this app shows its results automatically.</p>
+<div id="cloudSt"></div>
+<label class="chk"><input type="checkbox" id="cloudUse"> Use results from the cloud checker</label></section>
+<section><h2>More precise prices (optional)</h2>
+<p class="mute" style="margin-top:-6px">A free Twelve Data key adds true spot prices for gold (XAU/USD) and silver (XAG/USD). The price is then cross-checked across every source.</p>
+<div class="form"><div><label for="tdKey">Twelve Data API key</label><input id="tdKey" type="password" autocomplete="off"></div></div>
+<p class="mute"><a href="https://twelvedata.com/register" target="_blank" rel="noopener">Get a free Twelve Data key</a></p></section>
 <section id="agentsSec"><details id="agentsDet" open><summary>AI agents and your free API keys</summary>
 <p class="mute">Each agent uses your own free key, so none of this uses Claude. Keys are saved only in this browser on this device. Prices work without any key. Add Gemini or Groq so an agent can search the news, the Fed outlook and upcoming events. More agents mean more votes.</p>
 <div id="agentCfg"></div>
@@ -204,7 +212,7 @@ etfFlows:"inflow",centralBanks:"buying",
 events:[],news:[{title:"Gold firms as dollar slips ahead of Fed decision",source:"Sample",url:"",metal:"gold",sentiment:1},{title:"Silver gains on industrial demand outlook",source:"Sample",url:"",metal:"silver",sentiment:1},{title:"Treasury yields edge lower after soft data",source:"Sample",url:"",metal:"macro",sentiment:1}],sources:[]};
 
 const KEY="metals-signal-agents-v1";
-let S={metal:"gold",data:SAMPLE,sample:true,fetchedAt:null,ai:null,alertState:{},keys:{gemini:"",groq:"",openrouter:""},models:{gemini:"",groq:"",openrouter:""},tg:{tok:"",chat:""},always:false,every:1,sound:true,localLog:[],set:{acc:10000,risk:1,buy:30,sell:-30,mode:"ai"},pos:{gold:{e:"",q:""},silver:{e:"",q:""}}};
+let S={metal:"gold",data:SAMPLE,sample:true,fetchedAt:null,ai:null,alertState:{},keys:{gemini:"",groq:"",openrouter:""},models:{gemini:"",groq:"",openrouter:""},tg:{tok:"",chat:""},td:"",cloud:true,always:false,every:1,sound:true,localLog:[],set:{acc:10000,risk:1,buy:30,sell:-30,mode:"ai"},pos:{gold:{e:"",q:""},silver:{e:"",q:""}}};
 try{const s=JSON.parse(localStorage.getItem(KEY)||"null");if(s&&s.data)S={...S,...s,set:{...S.set,...s.set},pos:{...S.pos,...s.pos},keys:{...S.keys,...s.keys},models:{...S.models,...s.models},tg:{...S.tg,...s.tg}}}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 
@@ -709,11 +717,12 @@ $("tgFind").onclick=async()=>{const st=$("tgSt");if(!S.tg.tok){st.textContent="A
 async function getJSON(u){const r=await fetch(u);if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}
 const binK=j=>(Array.isArray(j)?j:[]).map(r=>({o:+r[1],h:+r[2],l:+r[3],c:+r[4]}));
 const bybK=j=>((j&&j.result&&j.result.list)||[]).slice().reverse().map(r=>({o:+r[1],h:+r[2],l:+r[3],c:+r[4]}));
+const tdK=sym=>getJSON(`https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(sym)}&interval=1day&outputsize=400&apikey=${encodeURIComponent(S.td)}`).then(j=>{if(!j.values)throw new Error(j.message||"no data");return j.values.slice().reverse().map(v=>({o:+v.open,h:+v.high,l:+v.low,c:+v.close}))});
 const MSRC={
-  gold:[["Binance XAUUSDT futures","https://www.binance.com/en/futures/XAUUSDT",()=>getJSON("https://fapi.binance.com/fapi/v1/klines?symbol=XAUUSDT&interval=1d&limit=400").then(binK)],
+  gold:[["Twelve Data XAU/USD spot","https://twelvedata.com",()=>S.td?tdK("XAU/USD"):Promise.reject(new Error("no key"))],["Binance XAUUSDT futures","https://www.binance.com/en/futures/XAUUSDT",()=>getJSON("https://fapi.binance.com/fapi/v1/klines?symbol=XAUUSDT&interval=1d&limit=400").then(binK)],
         ["Binance PAXG (gold-backed token)","https://www.binance.com/en/trade/PAXG_USDT",()=>getJSON("https://data-api.binance.vision/api/v3/klines?symbol=PAXGUSDT&interval=1d&limit=400").then(binK)],
         ["Bybit XAUUSDT","https://www.bybit.com/trade/usdt/XAUUSDT",()=>getJSON("https://api.bybit.com/v5/market/kline?category=linear&symbol=XAUUSDT&interval=D&limit=400").then(bybK)]],
-  silver:[["Binance XAGUSDT futures","https://www.binance.com/en/futures/XAGUSDT",()=>getJSON("https://fapi.binance.com/fapi/v1/klines?symbol=XAGUSDT&interval=1d&limit=400").then(binK)],
+  silver:[["Twelve Data XAG/USD spot","https://twelvedata.com",()=>S.td?tdK("XAG/USD"):Promise.reject(new Error("no key"))],["Binance XAGUSDT futures","https://www.binance.com/en/futures/XAGUSDT",()=>getJSON("https://fapi.binance.com/fapi/v1/klines?symbol=XAGUSDT&interval=1d&limit=400").then(binK)],
         ["Bybit XAGUSDT","https://www.bybit.com/trade/usdt/XAGUSDT",()=>getJSON("https://api.bybit.com/v5/market/kline?category=linear&symbol=XAGUSDT&interval=D&limit=400").then(bybK)]]};
 function tech(k){
   k=k.filter(x=>x.c>0&&x.h>0&&x.l>0);if(k.length<30)return null;
@@ -729,7 +738,9 @@ function tech(k){
 }
 async function fetchMarket(){
   const out={sources:[]},errs=[];
-  const spot=sym=>getJSON("https://api.gold-api.com/price/"+sym).then(j=>num(j&&j.price)).catch(()=>null);
+  const med=a=>{a=a.filter(x=>x>0).sort((x,y)=>x-y);return a.length?a[Math.floor(a.length/2)]:null};
+  const spot=sym=>Promise.all([getJSON("https://api.gold-api.com/price/"+sym).then(j=>num(j&&j.price)).catch(()=>null),
+    S.td?getJSON(`https://api.twelvedata.com/price?symbol=${sym}/USD&apikey=${encodeURIComponent(S.td)}`).then(j=>num(j&&j.price)).catch(()=>null):null]).then(med);
   await Promise.all(["gold","silver"].map(async m=>{
     const sp=spot(m==="gold"?"XAU":"XAG");
     for(const [name,url,f] of MSRC[m]){
@@ -776,7 +787,7 @@ function alwaysUI(){
   const last=S.fetchedAt?new Date(S.fetchedAt).getTime():0,mins=Math.max(0,Math.round((last+S.every*36e5-Date.now())/6e4));
   st.textContent=(timeCtx(S.data).closed?"On. The market is closed, so checks pause until it reopens.":`On. Next check in about ${mins} min.`)+(last?` Last check ${new Date(last).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}.`:"")+(actx&&actx.state==="running"?"":" Tap anywhere on the page to arm the alarm sound.");
 }
-function tick(){alwaysUI();if(!S.always||$("refresh").disabled||timeCtx(S.data).closed)return;
+function tick(){alwaysUI();if(S.always&&cloudFresh())return;if(!S.always||$("refresh").disabled||timeCtx(S.data).closed)return;
   const last=S.fetchedAt?new Date(S.fetchedAt).getTime():0;if(Date.now()-last>=S.every*36e5)refresh()}
 $("always").onclick=()=>{unlock();S.always=!S.always;save();if(S.always){keepAwake();tone();tick()}else{try{wake&&wake.release()}catch(e){}}alwaysUI();render()};
 $("aAuto").value=String(S.every);$("aAuto").onchange=()=>{S.every=+$("aAuto").value;save();alwaysUI()};
@@ -792,6 +803,45 @@ for(const id of ["sAcc","sRisk","sBuy","sSell","sMode"])$(id).onchange=setIn;
 $("manual").addEventListener("change",e=>{const f=e.target.dataset.f;if(!f)return;S.data[S.metal][f]=num(e.target.value);S.data.asOf=new Date().toISOString();save();render()});
 
 render();renderLog(S.localLog);alwaysUI();
+/* ---------- cloud checker ---------- */
+window.serverRun=async o=>{
+  S.keys={...S.keys,...(o.keys||{})};S.td=o.td||"";renderAgents();
+  for(const id of Object.keys(PROV))if(S.keys[id])await connect(id);
+  buildSample();
+  let srch=null,srchErr=null;
+  if(!o.skipSearch&&sampleFn&&searchAgent()){try{srch=await sampleFn.json(PROMPT(),{webSearch:true})}catch(e){srchErr=e.message}}
+  else if(!searchAgent())srchErr="no search agent";
+  const d=clean(srch||o.cached||{}),M=o.market||{};
+  for(const m of ["gold","silver"])if(M[m])for(const f in M[m])if(M[m][f]!=null)d[m][f]=M[m][f];
+  for(const k of ["dxy","us10y"])if(M[k])for(const f in M[k])if(M[k][f]!=null)d[k][f]=M[k][f];
+  d.sources=[...(M.sources||[]),...d.sources].slice(0,20);d.asOf=new Date().toISOString();
+  S.data=d;S.sample=false;S.fetchedAt=d.asOf;S.ai=o.prevAI||null;
+  const rules={};for(const m of ["gold","silver"]){const A=analyse(m);if(A)rules[m]=A.act}
+  const changed=!o.prevRules||Object.keys(rules).some(m=>rules[m]!==o.prevRules[m]);
+  let ranAgents=false;if(agents().length&&(o.forceAgents||changed||!S.ai)){await runAI();ranAgents=true}
+  const sig=signals(),plans={};
+  for(const m of ["gold","silver"]){const A=analyse(m);if(A){A.final=combine(A).final;plans[m]={entry:A.entry,etype:A.etype,stop:A.stop,target:A.target}}}
+  return {data:S.data,ai:S.ai,signals:sig,plans,rules,searched:!!srch,srchErr,ranAgents,agentNote:$("aiStatus").textContent};
+};
+const CLOUD=(()=>{const h=location.hostname.match(/^([^.]+)\.github\.io$/);const r=location.pathname.split("/").filter(Boolean)[0];
+  return h&&r?`https://raw.githubusercontent.com/${h[1]}/${r}/data/latest.json`:null})();
+let cloudAt=null;
+async function pullCloud(){
+  const el=$("cloudSt");
+  if(!CLOUD){el.innerHTML='<p class="mute">Available when the app is opened from its GitHub web address.</p>';return}
+  try{const j=await getJSON(CLOUD+"?t="+Date.now());cloudAt=j.at;
+    const age=Math.round((Date.now()-new Date(j.at))/6e4);
+    el.innerHTML=`<p><b style="color:var(--buy)">Running.</b> Last check ${age<1?"just now":age<120?age+" min ago":Math.round(age/60)+" h ago"}${j.skipped?" (market closed)":""}.</p>${j.note?`<p class="mute">${esc(j.note)}</p>`:""}`;
+    if(!S.cloud||!j.data||!j.data.gold)return;
+    if(S.sample||!S.data.asOf||new Date(j.data.asOf)>new Date(S.data.asOf)){
+      S.data=clean(j.data);S.data.asOf=j.data.asOf;S.ai=j.ai||S.ai;S.sample=false;S.fetchedAt=j.at;save();render();
+      $("status").textContent=`Showing the cloud checker's results from ${new Date(j.at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}.`;
+      checkAlerts();
+    }
+  }catch(e){el.innerHTML='<p class="mute">Not set up yet, or no results so far. See SETUP.md in your GitHub repository.</p>'}
+}
+const cloudFresh=()=>S.cloud&&cloudAt&&Date.now()-new Date(cloudAt)<45*6e4;
+
 /* ---------- theme ---------- */
 function applyTheme(){
   const t=S.theme||"auto",r=document.documentElement;
@@ -805,7 +855,7 @@ try{matchMedia("(prefers-color-scheme: light)").addEventListener("change",applyT
 applyTheme();
 
 /* ---------- app shell: tabs, badge, updates ---------- */
-const VERSION="2026.12.16.2";
+const VERSION="2026.12.16.3";
 function go(t){
   if(!document.querySelector(`.tab[data-tab="${t}"]`))t="home";
   document.querySelectorAll(".tab").forEach(e=>e.hidden=e.dataset.tab!==t);
@@ -826,6 +876,9 @@ async function checkUpdate(manual){
 $("updBtn").onclick=()=>location.replace(location.pathname+"?u="+Date.now());
 $("updCheck").onclick=()=>checkUpdate(true);
 $("verTxt").textContent=VERSION;
+$("tdKey").value=S.td;$("tdKey").onchange=()=>{S.td=$("tdKey").value.trim();save()};
+$("cloudUse").checked=S.cloud;$("cloudUse").onchange=()=>{S.cloud=$("cloudUse").checked;save();if(S.cloud)pullCloud()};
+pullCloud();setInterval(pullCloud,5*60*1000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)pullCloud()});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate()});
 setInterval(()=>checkUpdate(),30*60*1000);setTimeout(()=>checkUpdate(),3000);
 go(S.tab||"home");badge();
