@@ -420,7 +420,7 @@ async function runAI(){
   const res=await Promise.allSettled(list.map(a=>{
     const role=list.length>1?ROLES[a.id]:["Senior trader","Cover every angle."];
     const prompt=`${base}\nYOUR ROLE: ${role[0]}. ${role[1]}\nDATA:\n${data}\nReturn ONLY JSON, no other text: {"gold":${one},"silver":${one}}`;
-    return callAgent(a.id,[{role:"user",content:prompt}],{}).then(r=>parseJSON(r.text));
+    return callAgent(a.id,[{role:"user",content:prompt}],{json:true}).then(r=>r.json);
   }));
   clearInterval(tick);b.disabled=false;
   const team=list.map((a,i)=>({id:a.id,name:PROV[a.id].name,model:a.model,role:list.length>1?ROLES[a.id][0]:"Senior trader",
@@ -554,7 +554,11 @@ const PROV={
 const GEM="https://generativelanguage.googleapis.com/v1beta/";
 const agents=()=>Object.keys(PROV).filter(id=>S.keys[id]&&S.models[id]).map(id=>({id,model:S.models[id]}));
 function parseJSON(t){t=String(t||"").replace(/```(?:json)?/gi,"");const i=t.indexOf("{"),j=t.lastIndexOf("}");if(i<0||j<=i)throw new Error("Answer was not JSON");return JSON.parse(t.slice(i,j+1))}
-async function http(url,opt){const r=await fetch(url,opt);const tx=await r.text();let j=null;try{j=JSON.parse(tx)}catch(e){}
+async function http(url,opt){
+  const ac=new AbortController(),to=setTimeout(()=>ac.abort(),45000);let r;
+  try{r=await fetch(url,{...(opt||{}),signal:ac.signal})}
+  catch(e){throw new Error(e&&e.name==="AbortError"?"timed out after 45s":"network error: the connection dropped")}
+  finally{clearTimeout(to)}const tx=await r.text();let j=null;try{j=JSON.parse(tx)}catch(e){}
   if(!r.ok)throw new Error((j&&(j.error&&(j.error.message||j.error)||j.message))||("HTTP "+r.status));return j}
 async function listModels(id){
   const k=S.keys[id];
@@ -590,14 +594,18 @@ function shortErr(id,e){const m=String(e&&e.message||e),n=PROV[id].name;
   if(/per day/i.test(m))return `${n}: daily free limit used up${wait}`;
   if(/per minute/i.test(m))return `${n}: too many requests this minute, try again in 1–2 minutes`;
   if(isQuota(m))return `${n}: free limit reached${wait}`;
+  if(/network error|timed out/i.test(m))return `${n}: ${m}. Keep the app open while it works and try again`;
+  if(/provider returned error|overloaded|unavailable|50\d/i.test(m))return `${n}: its free models are busy right now, try again in a few minutes`;
   return `${n}: ${m.split(/\. |\n/)[0].slice(0,140)}`}
+const transient=m=>/provider returned error|overloaded|unavailable|timed out|network error|502|503|504|upstream|internal error|empty answer|not json/i.test(m);
 async function callAgent(id,msgs,opt){
-  const list=[...new Set([S.models[id],...((S.lists&&S.lists[id])||[])].filter(Boolean))].slice(0,6);let last;
+  const list=[...new Set([S.models[id],...((S.lists&&S.lists[id])||[])].filter(Boolean))].slice(0,4);let last;const t0=Date.now();
   for(const model of list){
-    try{const r=await callOne(id,model,msgs,opt);
+    if(Date.now()-t0>100000)break;
+    try{const r=await callOne(id,model,msgs,opt);if(opt.json){try{r.json=parseJSON(r.text)}catch(e){throw new Error("Answer was not JSON")}}
       if(model!==S.models[id]){S.models[id]=model;save();const sel=$("m_"+id);if(sel)sel.value=model}
       return r}
-    catch(e){last=e;if(!badModel(e)&&!isQuota(String(e&&e.message||"")))break}
+    catch(e){last=e;const m=String(e&&e.message||"");if(!badModel(e)&&!isQuota(m)&&!transient(m))break}
   }
   throw new Error(shortErr(id,last||"no model available"));
 }
