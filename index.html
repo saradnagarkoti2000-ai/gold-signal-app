@@ -583,16 +583,21 @@ async function callOne(id,model,msgs,opt){
   const text=j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content;if(!text)throw new Error("Empty answer");return {text,sources:[]}
 }
 const badModel=e=>/limit: ?0\b|not found|not supported|not available|no longer|deprecated|does not exist|decommission|model_not_found|unknown model/i.test(String(e&&e.message||e));
-function shortErr(id,e){const m=String(e&&e.message||e);
-  if(/quota|rate.?limit|429|exceeded|too many/i.test(m))return `${PROV[id].name}: free limit reached${/per day/i.test(m)?" for today":""}`;
-  return `${PROV[id].name}: ${m.split(/\. |\n/)[0].slice(0,140)}`}
+const isQuota=m=>/quota|rate.?limit|429|exceeded|too many|exhausted/i.test(m);
+function shortErr(id,e){const m=String(e&&e.message||e),n=PROV[id].name;
+  const w=m.match(/retry in (?:(\d+)h)?(?:(\d+)m)?[\d.]*s/i);
+  const wait=w&&w[1]?` (resets in about ${w[1]}h)`:w&&w[2]?` (try again in ${w[2]} min)`:"";
+  if(/per day/i.test(m))return `${n}: daily free limit used up${wait}`;
+  if(/per minute/i.test(m))return `${n}: too many requests this minute, try again in 1–2 minutes`;
+  if(isQuota(m))return `${n}: free limit reached${wait}`;
+  return `${n}: ${m.split(/\. |\n/)[0].slice(0,140)}`}
 async function callAgent(id,msgs,opt){
   const list=[...new Set([S.models[id],...((S.lists&&S.lists[id])||[])].filter(Boolean))].slice(0,6);let last;
   for(const model of list){
     try{const r=await callOne(id,model,msgs,opt);
       if(model!==S.models[id]){S.models[id]=model;save();const sel=$("m_"+id);if(sel)sel.value=model}
       return r}
-    catch(e){last=e;if(!badModel(e))break}
+    catch(e){last=e;if(!badModel(e)&&!isQuota(String(e&&e.message||"")))break}
   }
   throw new Error(shortErr(id,last||"no model available"));
 }
@@ -605,6 +610,7 @@ function buildSample(){
   sampleFn=async(input,o={})=>{const msgs=typeof input==="string"?[{role:"user",content:input}]:input;
     if(o.webSearch&&searchIds().length){const errs=[];
       for(const id of searchIds()){try{const r=id==="groq"?await callOne("groq",groqSearch(),msgs,{}).catch(e=>{throw new Error(shortErr("groq",e))}):await callAgent(id,msgs,{search:true});o.onText&&o.onText({text:r.text});return r}catch(e){errs.push(e.message)}}
+      if(S.keys.groq&&!groqSearch())errs.push(S.lists&&S.lists.groq?"Groq: this key has no web-search (compound) model":"Groq: not connected, check its key under AI agents");
       throw new Error(errs.join(" · ")+(S.keys.groq?"":". Tip: add a free Groq key too, as its compound model can also search the web."))}
     const id=pick(false);const r=await callAgent(id,msgs,{});o.onText&&o.onText({text:r.text});return r};
   sampleFn.json=async(p,o={})=>{if(o.webSearch&&!searchAgent())throw new Error("Live data needs the Gemini agent: add a free Gemini key under AI agents.");
