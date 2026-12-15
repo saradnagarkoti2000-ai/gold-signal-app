@@ -70,11 +70,11 @@ select{width:100%;min-height:44px;background:#0b1433;border:1px solid var(--line
 </div>
 <p style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0 0">
   <button id="refresh">Get live data</button>
-  <span id="status" class="mute">The data agent searches prices, technicals, Fed, dollar, yields and news.</span>
+  <span id="status" class="mute">Prices and technicals come from public exchange data. AI agents add news, the Fed, the dollar and yields.</span>
 </p>
 
 <section id="agentsSec"><details id="agentsDet"><summary>AI agents and your free API keys</summary>
-<p class="mute">Each agent uses your own free key, so none of this uses Claude. Keys are saved only in this browser on this device. Add at least the Gemini key: Gemini is the agent that searches the web for live data. More agents mean more votes.</p>
+<p class="mute">Each agent uses your own free key, so none of this uses Claude. Keys are saved only in this browser on this device. Prices work without any key. Add Gemini or Groq so an agent can search the news, the Fed outlook and upcoming events. More agents mean more votes.</p>
 <div id="agentCfg"></div>
 <h3>Telegram alerts to your phone (optional)</h3>
 <p class="mute">In Telegram, open BotFather and send /newbot to get a bot token. Then send any message to your new bot and tap Find my chat ID.</p>
@@ -601,7 +601,7 @@ async function callAgent(id,msgs,opt){
   }
   throw new Error(shortErr(id,last||"no model available"));
 }
-const groqSearch=()=>{const l=(S.lists&&S.lists.groq)||[];return l.find(m=>m==="groq/compound")||l.find(m=>/compound/.test(m))||null};
+const groqSearch=()=>{const l=(S.lists&&S.lists.groq)||[];return l.find(m=>m==="groq/compound")||l.find(m=>/compound/.test(m))||(S.lists&&S.lists.groq?"groq/compound":null)};
 const searchIds=()=>[S.keys.gemini&&S.models.gemini?"gemini":null,S.keys.groq&&groqSearch()?"groq":null].filter(Boolean);
 function searchAgent(){return searchIds()[0]||null}
 function buildSample(){
@@ -610,7 +610,7 @@ function buildSample(){
   sampleFn=async(input,o={})=>{const msgs=typeof input==="string"?[{role:"user",content:input}]:input;
     if(o.webSearch&&searchIds().length){const errs=[];
       for(const id of searchIds()){try{const r=id==="groq"?await callOne("groq",groqSearch(),msgs,{}).catch(e=>{throw new Error(shortErr("groq",e))}):await callAgent(id,msgs,{search:true});o.onText&&o.onText({text:r.text});return r}catch(e){errs.push(e.message)}}
-      if(S.keys.groq&&!groqSearch())errs.push(S.lists&&S.lists.groq?"Groq: this key has no web-search (compound) model":"Groq: not connected, check its key under AI agents");
+      if(S.keys.groq&&!groqSearch())errs.push("Groq: not connected, check its key under AI agents");
       throw new Error(errs.join(" · ")+(S.keys.groq?"":". Tip: add a free Groq key too, as its compound model can also search the web."))}
     const id=pick(false);const r=await callAgent(id,msgs,{});o.onText&&o.onText({text:r.text});return r};
   sampleFn.json=async(p,o={})=>{if(o.webSearch&&!searchAgent())throw new Error("Live data needs the Gemini agent: add a free Gemini key under AI agents.");
@@ -653,18 +653,60 @@ $("tgFind").onclick=async()=>{const st=$("tgSt");if(!S.tg.tok){st.textContent="A
     if(!u){st.textContent="No messages yet. Send any message to your bot in Telegram, then tap again.";return}
     S.tg.chat=String(u.message.chat.id);$("tgChat").value=S.tg.chat;save();st.textContent="Chat ID found and saved. Tap Send test message.";
   }catch(e){st.textContent="Could not read it automatically ("+e.message+"). Open api.telegram.org/bot<token>/getUpdates in your browser and copy the chat id."}};
+/* ---------- market data from public exchange APIs (no key, no AI) ---------- */
+async function getJSON(u){const r=await fetch(u);if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}
+const binK=j=>(Array.isArray(j)?j:[]).map(r=>({o:+r[1],h:+r[2],l:+r[3],c:+r[4]}));
+const bybK=j=>((j&&j.result&&j.result.list)||[]).slice().reverse().map(r=>({o:+r[1],h:+r[2],l:+r[3],c:+r[4]}));
+const MSRC={
+  gold:[["Binance XAUUSDT futures","https://www.binance.com/en/futures/XAUUSDT",()=>getJSON("https://fapi.binance.com/fapi/v1/klines?symbol=XAUUSDT&interval=1d&limit=400").then(binK)],
+        ["Binance PAXG (gold-backed token)","https://www.binance.com/en/trade/PAXG_USDT",()=>getJSON("https://data-api.binance.vision/api/v3/klines?symbol=PAXGUSDT&interval=1d&limit=400").then(binK)],
+        ["Bybit XAUUSDT","https://www.bybit.com/trade/usdt/XAUUSDT",()=>getJSON("https://api.bybit.com/v5/market/kline?category=linear&symbol=XAUUSDT&interval=D&limit=400").then(bybK)]],
+  silver:[["Binance XAGUSDT futures","https://www.binance.com/en/futures/XAGUSDT",()=>getJSON("https://fapi.binance.com/fapi/v1/klines?symbol=XAGUSDT&interval=1d&limit=400").then(binK)],
+        ["Bybit XAGUSDT","https://www.bybit.com/trade/usdt/XAGUSDT",()=>getJSON("https://api.bybit.com/v5/market/kline?category=linear&symbol=XAGUSDT&interval=D&limit=400").then(bybK)]]};
+function tech(k){
+  k=k.filter(x=>x.c>0&&x.h>0&&x.l>0);if(k.length<30)return null;
+  const c=k.map(x=>x.c),n=c.length,last=c[n-1];
+  const sma=p=>n>=p?c.slice(-p).reduce((a,b)=>a+b,0)/p:null;
+  let g=0,l=0;for(let i=1;i<=14;i++){const d=c[i]-c[i-1];g+=Math.max(d,0);l+=Math.max(-d,0)}g/=14;l/=14;
+  for(let i=15;i<n;i++){const d=c[i]-c[i-1];g=(g*13+Math.max(d,0))/14;l=(l*13+Math.max(-d,0))/14}
+  let atr=0;for(let i=1;i<n;i++){const tr=Math.max(k[i].h-k[i].l,Math.abs(k[i].h-c[i-1]),Math.abs(k[i].l-c[i-1]));atr=i<=14?atr+tr/14:(atr*13+tr)/14}
+  const y=k.slice(-252),m=k.slice(-20);
+  return {price:last,chg1w_pct:n>5?(last/c[n-6]-1)*100:null,chg1m_pct:n>21?(last/c[n-22]-1)*100:null,sma20:sma(20),sma50:sma(50),sma200:sma(200),
+    rsi14:l===0?100:100-100/(1+g/l),atr14:atr,high52w:Math.max(...y.map(x=>x.h)),low52w:Math.min(...y.map(x=>x.l)),
+    support:Math.min(...m.map(x=>x.l)),resistance:Math.max(...m.map(x=>x.h))};
+}
+async function fetchMarket(){
+  const out={sources:[]},errs=[];
+  const spot=sym=>getJSON("https://api.gold-api.com/price/"+sym).then(j=>num(j&&j.price)).catch(()=>null);
+  await Promise.all(["gold","silver"].map(async m=>{
+    const sp=spot(m==="gold"?"XAU":"XAG");
+    for(const [name,url,f] of MSRC[m]){
+      try{const t=tech(await f());if(!t)throw new Error("not enough history");
+        const s=await sp;if(s&&Math.abs(s/t.price-1)<.05)t.price=s;
+        out[m]=t;out.sources.push({title:`${m==="gold"?"Gold":"Silver"}: daily candles from ${name}${s?", spot from gold-api.com":""}`,url});return}
+      catch(e){errs.push(`${name}: ${e.message}`)}}
+    const s=await sp;if(s){out[m]={price:s};out.sources.push({title:`${m==="gold"?"Gold":"Silver"} spot price from gold-api.com (no history)`,url:"https://gold-api.com"})}
+  }));
+  if(!out.gold&&!out.silver)throw new Error("Exchange data unavailable ("+errs.join(" · ")+")");
+  return out;
+}
+
 async function refresh(){
   const b=$("refresh"),st=$("status");
   if(!sampleFn&&pending){st.textContent="Still connecting to Claude… try again in a few seconds.";return}
-  if(!sampleFn||!searchAgent()){st.innerHTML='<span class="err">Add a free Gemini key under AI agents to get live data, or enter numbers by hand under Settings.</span>';$("agentsDet").open=true;return}
+
   b.disabled=true;const t0=Date.now();const tick=setInterval(()=>{st.textContent=`Searching markets and news… ${Math.round((Date.now()-t0)/1000)}s`},1000);
   try{
-    const res=await sampleFn.json(PROMPT(),{webSearch:true,modelTier:"default"});
-    const d=clean(res||{});
-    if(!d.gold.price&&!d.silver.price)throw {message:"No prices came back. Try again in a minute."};
+    const [mk,ai]=await Promise.allSettled([fetchMarket(),sampleFn&&searchAgent()?sampleFn.json(PROMPT(),{webSearch:true}):Promise.reject(new Error("add a Gemini or Groq key for news and macro"))]);
+    const d=clean(ai.status==="fulfilled"&&ai.value||{}),M=mk.status==="fulfilled"?mk.value:{};
+    for(const m of ["gold","silver"])if(M[m])for(const f in M[m])if(M[m][f]!=null)d[m][f]=M[m][f];
+    if(M.sources)d.sources=[...M.sources,...d.sources].slice(0,20);
+    if(ai.status!=="fulfilled")d.asOf=new Date().toISOString();
+    if(!d.gold.price&&!d.silver.price)throw new Error("No prices. "+[mk.reason&&mk.reason.message,ai.reason&&ai.reason.message].filter(Boolean).join(" · "));
+    const aiNote=ai.status==="fulfilled"?"":` Prices and technicals are live; news and macro are missing (${ai.reason&&ai.reason.message}).`;
     S.data=d;S.sample=false;S.fetchedAt=new Date().toISOString();save();render();
-    st.textContent=`Updated ${new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}. Refresh before each trade.`;
-    await runAI();checkAlerts();
+    st.textContent=`Updated ${new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}.${aiNote||" Refresh before each trade."}`;
+    if(agents().length)await runAI();checkAlerts();
   }catch(e){
     st.innerHTML=`<span class="err">${e&&e.code==="rate_limited"?"Too many requests. Wait a few minutes.":e&&e.code==="not_granted"?"Permission was not given for live data.":esc(e&&e.message||"Fetch failed.")}</span>`;
   }finally{clearInterval(tick);b.disabled=false}
@@ -682,7 +724,7 @@ function alwaysUI(){
   const last=S.fetchedAt?new Date(S.fetchedAt).getTime():0,mins=Math.max(0,Math.round((last+S.every*36e5-Date.now())/6e4));
   st.textContent=(timeCtx(S.data).closed?"On. The market is closed, so checks pause until it reopens.":`On. Next check in about ${mins} min.`)+(last?` Last check ${new Date(last).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}.`:"")+(actx&&actx.state==="running"?"":" Tap anywhere on the page to arm the alarm sound.");
 }
-function tick(){alwaysUI();if(!S.always||!sampleFn||$("refresh").disabled||timeCtx(S.data).closed)return;
+function tick(){alwaysUI();if(!S.always||$("refresh").disabled||timeCtx(S.data).closed)return;
   const last=S.fetchedAt?new Date(S.fetchedAt).getTime():0;if(Date.now()-last>=S.every*36e5)refresh()}
 $("always").onclick=()=>{unlock();S.always=!S.always;save();if(S.always){keepAwake();tone();tick()}else{try{wake&&wake.release()}catch(e){}}alwaysUI();render()};
 $("aAuto").value=String(S.every);$("aAuto").onchange=()=>{S.every=+$("aAuto").value;save();alwaysUI()};
