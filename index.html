@@ -127,6 +127,7 @@ section{box-shadow:0 1px 0 #ffffff08 inset}
 <section><div class="hd"><h2>Chart</h2><div class="seg sm" id="rng"><button data-r="22">1M</button><button data-r="66">3M</button><button data-r="132">6M</button></div></div>
 <div class="chart" id="chart"></div><div class="legend" id="legend"></div></section>
 <section><h2>Trade plan (1:1, no margin)</h2><div id="plan"></div></section>
+<section><h2>Risk desk</h2><p class="mute" style="margin-top:-6px">What a bank's risk department checks before a trade: the odds, the worst likely loss, and how big the position should be.</p><div id="risk"></div></section>
 <section><h2>My open position</h2>
   <p class="mute" style="margin-top:-6px">Leave blank to use your holdings from the Trades tab.</p>
   <div class="form">
@@ -140,7 +141,7 @@ section{box-shadow:0 1px 0 #ffffff08 inset}
 <section><h2>Time & events</h2><div id="time"></div></section>
 </div>
 <div class="tab" data-tab="team" hidden>
-<section><h2>AI agents team</h2><div id="ai"></div>
+<section><h2>Investment committee</h2><div id="ai"></div>
 <p style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0 0"><button id="aiBtn">Ask the agents</button><span id="aiStatus" class="mute"></span></p></section>
 <section><h2>Ask the AI</h2>
 <div id="chat"></div>
@@ -150,6 +151,7 @@ section{box-shadow:0 1px 0 #ffffff08 inset}
 <label class="chk"><input type="checkbox" id="chatWeb"> Search the web for this answer (Gemini, slower)</label>
 <button id="chatSend" type="submit">Ask</button></form>
 <p class="mute">The AI sees the same market data, the signals, your settings and your open position.</p></section>
+<section><h2>In-house learning model</h2><div id="quant"></div></section>
 <section><h2>Headlines</h2><ul class="news" id="news"></ul></section>
 </div>
 <div class="tab" data-tab="trades" hidden>
@@ -221,6 +223,7 @@ section{box-shadow:0 1px 0 #ffffff08 inset}
     <div><label for="sBuy">BUY at score ≥</label><input id="sBuy" inputmode="numeric"></div>
     <div><label for="sSell">SELL at score ≤</label><input id="sSell" inputmode="numeric"></div>
     <div><label for="sMode">Who decides</label><select id="sMode"><option value="ai">AI decides (rules as a second opinion)</option><option value="both">Rules and AI must agree (more cautious)</option></select></div>
+    <div><label for="sCom">AI committee</label><select id="sCom"><option value="full">Full: 5 departments (more AI calls)</option><option value="lean">Lean: 1 department per AI key</option></select></div>
   </div>
 </details>
 <details><summary>Edit numbers by hand</summary>
@@ -245,7 +248,7 @@ etfFlows:"inflow",centralBanks:"buying",
 events:[],news:[{title:"Gold firms as dollar slips ahead of Fed decision",source:"Sample",url:"",metal:"gold",sentiment:1},{title:"Silver gains on industrial demand outlook",source:"Sample",url:"",metal:"silver",sentiment:1},{title:"Treasury yields edge lower after soft data",source:"Sample",url:"",metal:"macro",sentiment:1}],sources:[]};
 
 const KEY="metals-signal-agents-v1";
-let S={metal:"gold",data:SAMPLE,sample:true,fetchedAt:null,ai:null,alertState:{},keys:{gemini:"",groq:"",openrouter:""},models:{gemini:"",groq:"",openrouter:""},tg:{tok:"",chat:""},td:"",cloud:true,always:false,every:1,sound:true,localLog:[],set:{acc:10000,risk:1,buy:30,sell:-30,mode:"ai"},pos:{gold:{e:"",q:""},silver:{e:"",q:""}},trades:[],levels:[],range:66,cloudHist:[]};
+let S={metal:"gold",data:SAMPLE,sample:true,fetchedAt:null,ai:null,alertState:{},keys:{gemini:"",groq:"",openrouter:""},models:{gemini:"",groq:"",openrouter:""},tg:{tok:"",chat:""},td:"",cloud:true,always:false,every:1,sound:true,localLog:[],set:{acc:10000,risk:1,buy:30,sell:-30,mode:"ai"},pos:{gold:{e:"",q:""},silver:{e:"",q:""}},trades:[],levels:[],range:66,cloudHist:[],aiHist:[]};
 try{const s=JSON.parse(localStorage.getItem(KEY)||"null");if(s&&s.data)S={...S,...s,set:{...S.set,...s.set},pos:{...S.pos,...s.pos},keys:{...S.keys,...s.keys},models:{...S.models,...s.models},tg:{...S.tg,...s.tg}}}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 
@@ -269,7 +272,7 @@ function clean(d){
     if(p)for(const f of ["sma20","sma50","sma200","support","resistance","high52w","low52w"])if(o[f]!=null&&Math.abs(o[f]/p-1)>0.6)o[f]=null;
     if(p&&o.atr14!=null&&(o.atr14<=0||o.atr14>p*0.15))o.atr14=null;
     if(o.rsi14!=null&&(o.rsi14<0||o.rsi14>100))o.rsi14=null;
-    if(Array.isArray(s.candles))o.candles=s.candles.filter(r=>Array.isArray(r)&&r.length===5&&r.slice(1).every(x=>typeof x==="number"&&x>0)).slice(-190);
+    if(Array.isArray(s.candles))o.candles=s.candles.filter(r=>Array.isArray(r)&&r.length===5&&r.slice(1).every(x=>typeof x==="number"&&x>0)).slice(-400);
     out[m]=o;
   }
   const tr=t=>["up","down","flat"].includes(t)?t:null;
@@ -279,7 +282,7 @@ function clean(d){
   out.etfFlows=["inflow","outflow","flat"].includes(d.etfFlows)?d.etfFlows:null;
   out.centralBanks=["buying","neutral","selling"].includes(d.centralBanks)?d.centralBanks:null;
   out.events=(Array.isArray(d.events)?d.events:[]).filter(e=>e&&e.name&&e.date).slice(0,12).map(e=>({name:String(e.name),date:String(e.date),impact:e.impact==="high"?"high":"medium"}));
-  out.news=(Array.isArray(d.news)?d.news:[]).filter(n=>n&&n.title).slice(0,15).map(n=>({title:String(n.title),source:String(n.source||""),url:String(n.url||""),metal:["gold","silver","both","macro"].includes(n.metal)?n.metal:"macro",sentiment:Math.max(-2,Math.min(2,num(n.sentiment)??0))}));
+  out.news=(Array.isArray(d.news)?d.news:[]).filter(n=>n&&n.title).slice(0,25).map(n=>({title:String(n.title),source:String(n.source||""),url:String(n.url||""),metal:["gold","silver","both","macro"].includes(n.metal)?n.metal:"macro",sentiment:Math.max(-2,Math.min(2,num(n.sentiment)??0))}));
   out.sources=(Array.isArray(d.sources)?d.sources:[]).filter(s=>s&&s.url).slice(0,20).map(s=>({title:String(s.title||s.url),url:String(s.url)}));
   return out;
 }
@@ -297,9 +300,9 @@ function regime(metal,m){
   return {kind,vol,atr,atrEst:m.atr14==null,atrPct};
 }
 const W={
-  trend:{trend:26,momentum:20,rsi:5,stretch:6,levels:4,dollar:11,yields:8,fed:6,flows:4,news:8,ratio:2},
-  range:{trend:8,momentum:6,rsi:17,stretch:16,levels:14,dollar:10,yields:7,fed:6,flows:4,news:10,ratio:2}};
-const NAMES={trend:"Trend",momentum:"Momentum",rsi:"RSI",stretch:"Stretch",levels:"Levels",dollar:"US dollar",yields:"Yields",fed:"Fed",flows:"ETF & banks",news:"News",ratio:"Gold/silver"};
+  trend:{trend:24,momentum:18,rsi:5,stretch:6,levels:4,dollar:10,yields:8,fed:6,flows:4,news:8,ratio:2,model:10},
+  range:{trend:8,momentum:6,rsi:15,stretch:14,levels:13,dollar:9,yields:7,fed:6,flows:4,news:9,ratio:2,model:10}};
+const NAMES={trend:"Trend",momentum:"Momentum",rsi:"RSI",stretch:"Stretch",levels:"Levels",dollar:"US dollar",yields:"Yields",fed:"Fed",flows:"ETF & banks",news:"News",ratio:"Gold/silver",model:"Learning model"};
 
 /* ---------- components (each -1..+1 or null) ---------- */
 function comps(metal,D,R){
@@ -329,6 +332,7 @@ function comps(metal,D,R){
   c.news=rel.length?clip(rel.reduce((s,n)=>s+n.sentiment,0)/rel.length/2*Math.min(1,rel.length/6)*1.6):null;
   const g=D.gold.price,s=D.silver.price;
   if(g&&s){const ra=g/s;c.ratio=metal==="silver"?clip((ra-75)/15):clip((75-ra)/30)*.5}else c.ratio=null;
+  const Q=quant(metal);c.model=Q&&Q.reliable?clip((Q.p-.5)*4):null;
   return c;
 }
 
@@ -442,7 +446,7 @@ function render(){
   <p class="mute">You risk ${fmt(A.riskAmt,0)} USD${A.riskMult<1?` (cut to ${A.riskMult*100}% because of ${[A.R.vol?"high volatility":"",A.T.week?"a big event this week":""].filter(Boolean).join(" and ")})`:""}. The position never exceeds your cash, so it can't be closed out automatically. ${sellTxt?"At 1:1, SELL means close your gold or silver. Only go short if your broker allows it without leverage.":""} ${A.R.atrEst?"ATR is estimated.":""}</p>`;
 
   $("posOut").innerHTML=posAdvice(A);
-  renderAI();drawChart(A);renderPro();
+  renderAI();drawChart(A);renderPro();renderRisk(A);renderQuant();
   $("pEntry").value=S.pos[S.metal].e;$("pQty").value=S.pos[S.metal].q;
 
   $("wnote").textContent=`Weights shift with the regime. ${A.R.kind==="range"?"Sideways: RSI, stretch and price levels count most.":"Trending: trend and momentum count most."} Grey rows have no data.`;
@@ -468,7 +472,7 @@ function render(){
   $("src").innerHTML=D.sources.length?D.sources.map(s=>/^https:\/\//.test(s.url)?`<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a></li>`:"").join(""):'<li class="mute">None yet.</li>';
 
   $("manual").innerHTML=FIELDS.map(f=>`<div><label for="f_${f}">${LABELS[f]}</label><input id="f_${f}" data-f="${f}" inputmode="decimal" value="${m[f]??""}"></div>`).join("");
-  $("sAcc").value=S.set.acc;$("sRisk").value=S.set.risk;$("sBuy").value=S.set.buy;$("sSell").value=S.set.sell;$("sMode").value=S.set.mode;
+  $("sAcc").value=S.set.acc;$("sRisk").value=S.set.risk;$("sBuy").value=S.set.buy;$("sSell").value=S.set.sell;$("sMode").value=S.set.mode;$("sCom").value=S.set.com||"full";
 }
 
 /* ---------- AI analyst ---------- */
@@ -476,12 +480,12 @@ const lean=D=>{const o={...D};for(const m of ["gold","silver"])if(o[m]){o[m]={..
 function ctx(){
   const an={};for(const m of ["gold","silver"]){const A=analyse(m);if(A)an[m]={rulesSignal:A.act,rawSignal:A.raw,score:Math.round(A.score),regime:A.R.kind+(A.R.vol?" volatile":""),atr:A.R.atr,notes:A.notes,plan:{entry:A.entry,entryType:A.etype,stop:A.stop,target:A.target,ounces:A.units}}}
   const T=timeCtx(S.data);
-  return JSON.stringify({now:new Date().toString(),session:T.session,marketClosed:T.closed,dataIsSample:S.sample,market:lean(S.data),rulesEngine:an,
+  return JSON.stringify({now:new Date().toString(),session:T.session,marketClosed:T.closed,dataIsSample:S.sample,market:lean(S.data),rulesEngine:an,inHouseModel:{gold:qBrief("gold"),silver:qBrief("silver")},riskDesk:{gold:rBrief("gold"),silver:rBrief("silver")},
     trader:{leverage:"1:1, no margin",accountUSD:S.set.acc,riskPerTradePct:S.set.risk,openPositions:S.pos,tradeJournal:{gold:holdings("gold"),silver:holdings("silver")}}});
 }
 function renderAI(){
   const ai=S.ai&&S.ai[S.metal],el=$("ai");
-  if(!ai){el.innerHTML='<p class="mute">Each agent reads all the data like a senior metals trader, from its own angle: macro and news, technicals, and risk. The team\'s majority vote becomes the final signal; with no majority it is HOLD. The rules act as a second opinion. Runs automatically after Get live data, or tap the button.</p>';return}
+  if(!ai){el.innerHTML='<p class="mute">Five departments run like a bank\'s trading floor (Chief Economist, Geopolitics &amp; news, Quant &amp; technical, Flows &amp; sentiment, Chief Risk Officer) plus the in-house learning model each vote. Votes are weighted by each member\'s track record, and the Chief Risk Officer can veto a BUY. With no weighted majority it is HOLD. The rules act as a second opinion. Runs automatically after Get live data, or tap the button.</p>';return}
   const L=a=>Array.isArray(a)&&a.length?"<ul>"+a.slice(0,6).map(x=>`<li>${esc(x)}</li>`).join("")+"</ul>":"";
   const v=["BUY","SELL","HOLD"].includes(ai.verdict)?ai.verdict:"HOLD",d=dp(S.metal),k=ai.levels||{};
   el.innerHTML=`<div class="ai-v"><span class="big" style="font-size:44px;color:${COL[v]}">${v}</span><span>${num(ai.confidence)!=null?Math.round(num(ai.confidence))+"% confident":""} ${ai.horizon?"· "+esc(ai.horizon):""}</span></div>
@@ -490,33 +494,51 @@ function renderAI(){
   <div class="cols"><div><h3>Reasons</h3>${L(ai.reasons)}</div><div><h3>Risks to watch</h3>${L(ai.risks)}</div></div>
   <div class="cols"><div><h3 style="color:var(--buy)">Bull case</h3><p>${esc(ai.bullCase)}</p></div><div><h3 style="color:var(--sell)">Bear case</h3><p>${esc(ai.bearCase)}</p></div></div>
   ${ai.positionAdvice?`<h3>About your position</h3><p>${esc(ai.positionAdvice)}</p>`:""}
-  ${(S.ai.team||[]).length?"<h3>Each agent's vote</h3>"+S.ai.team.map(t=>{const o=t[S.metal];const v=o&&["BUY","SELL","HOLD"].includes(o.verdict)?o.verdict:null;
-    return `<div class="agent"><b>${esc(t.role)}</b> <small>${esc(t.name)} · ${esc(t.model)}</small><br>${v?`<b style="color:${COL[v]}">${v}</b> ${num(o.confidence)!=null?Math.round(num(o.confidence))+"%":""} · ${esc(o.summary||"")}`:`<span class="err">${esc(t.err||"No answer")}</span>`}</div>`}).join(""):""}
+  ${(S.ai.team||[]).length?"<h3>Each department's vote</h3>"+S.ai.team.map(t=>{const o=t[S.metal];const v=o&&["BUY","SELL","HOLD"].includes(o.verdict)?o.verdict:null;
+    const rr=deskRel()[t.desk];
+    return `<div class="agent"><b>${esc(t.role)}</b> <small>${esc(t.name)} · ${esc(t.model)}${rr&&rr.n?` · record ${rr.ok}/${rr.n} right`:""}</small><br>${v?`<b style="color:${COL[v]}">${v}</b> ${num(o.confidence)!=null?Math.round(num(o.confidence))+"%":""} · ${esc(o.summary||"")}`:`<span class="err">${esc(t.err||"No answer")}</span>`}</div>`}).join(""):""}
   <p class="mute">Team view from ${new Date(S.ai.at).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"})}${S.ai.dataAt!==S.data.asOf?". The data has changed since then, so ask again.":""}</p>`;
 }
-const ROLES={
-  gemini:["Macro & news strategist","Focus most on the Fed, real yields, the dollar, central-bank and ETF flows, geopolitics and the news flow."],
-  groq:["Technical analyst","Focus most on trend, momentum, RSI, moving averages, support and resistance, and volatility."],
-  openrouter:["Risk manager","Focus most on what could go wrong: event risk, stretched prices, weekend gaps, stop placement and the client's open position. Be the sceptic of the team."]};
+const DESKS=[
+  {id:"econ",prov:"gemini",name:"Chief Economist",brief:"You run the economics department, like the chief economist of a global bank. Focus on the Fed path, real yields (nominal yield minus inflation expectations), the dollar, inflation, growth and recession risk, fiscal deficits and central-bank gold buying. Explain how the macro regime drives gold and silver."},
+  {id:"geo",prov:"gemini",name:"Geopolitics & news desk",brief:"You run the news and geopolitics desk. Focus on the headlines, wars and conflicts, sanctions, elections, trade tariffs, safe-haven demand and market sentiment. Judge whether the news flow is getting more or less supportive for metals."},
+  {id:"quant",prov:"groq",name:"Quant & technical strategist",brief:"You run the quantitative and technical desk. Focus on trend, momentum, RSI, moving averages, support and resistance, volatility, the in-house learning model's probability and its tested accuracy, and the risk desk's odds. Be precise and numeric."},
+  {id:"flows",prov:"groq",name:"Flows & sentiment desk",brief:"You run the flows desk. Focus on ETF flows, central-bank buying, futures positioning (COT), physical demand from India and China, industrial demand for silver (solar, electronics), the gold/silver ratio and crowd sentiment. Watch for crowded trades."},
+  {id:"cro",prov:"openrouter",name:"Chief Risk Officer",brief:"You are the Chief Risk Officer. Your job is to protect capital. Focus on event risk, stretched prices, volatility, weekend gaps, the risk desk's value-at-risk and odds, stop placement and the client's open positions. Be the sceptic. Only approve a BUY if the risk is clearly worth it."}];
+function deskPlan(list){
+  if(!list.length)return [];
+  const ids=list.map(a=>a.id);
+  if(S.set.com==="lean"){
+    if(list.length===1)return [{desk:{id:"senior",name:"Senior trader",brief:"Cover every angle: macro, news, technicals, flows and risk."},a:list[0]}];
+    return list.map(a=>({desk:DESKS.find(d=>d.prov===a.id),a}));
+  }
+  let r=0;return DESKS.map(d=>({desk:d,a:ids.includes(d.prov)?list[ids.indexOf(d.prov)]:list[(r++)%list.length]}));
+}
 async function runAI(){
   const st=$("aiStatus"),b=$("aiBtn"),list=agents();
   if(!list.length){st.innerHTML='<span class="err">Add at least one API key under AI agents first.</span>';showKeys();return}
-  b.disabled=true;const t0=Date.now();const tick=setInterval(()=>{st.textContent=`${list.length} agent${list.length>1?"s are":" is"} analysing… ${Math.round((Date.now()-t0)/1000)}s`},1000);
+  const plan=deskPlan(list);
+  b.disabled=true;const t0=Date.now();const tick=setInterval(()=>{st.textContent=`${plan.length} department${plan.length>1?"s are":" is"} analysing… ${Math.round((Date.now()-t0)/1000)}s`},1000);
   const one='{"verdict":"BUY|SELL|HOLD","confidence":0-100,"horizon":"e.g. 1-3 weeks","summary":"2-3 plain sentences","reasons":["..."],"risks":["..."],"bullCase":"one sentence","bearCase":"one sentence","levels":{"entry":n,"stop":n,"target":n},"positionAdvice":"advice on the trader\'s open position, or empty string if none"}';
   const base=`You are a veteran precious-metals swing trader working in a team of AI agents. Your client trades gold and silver only at 1:1 leverage (no margin, so no forced close-out; SELL means close longs, shorting only if unleveraged). Below is the current market data, the output of a rules-based signal engine, the time context and the client's account. Form your OWN independent judgement for each metal for a horizon of days to a few weeks. Weigh trend, momentum, overbought/oversold, support/resistance, the dollar, real yields and the Fed, ETF and central-bank flows, news, the gold/silver ratio, upcoming high-impact events and the time (session, weekend, holidays). The team's majority vote is the FINAL decision the client acts on and is alerted about; the rules engine is only a second opinion. Do not just copy it: disagree when the evidence says so. Prefer HOLD when the edge is unclear or event risk is high. Levels must keep the stop at a sensible distance (about 1.5-3 ATR). Write plainly for a non-expert. If dataIsSample is true, say the data is only a sample.`;
   const data=ctx();
-  const res=await Promise.allSettled(list.map(a=>{
-    const role=list.length>1?ROLES[a.id]:["Senior trader","Cover every angle."];
-    const prompt=`${base}\nYOUR ROLE: ${role[0]}. ${role[1]}\nDATA:\n${data}\nReturn ONLY JSON, no other text: {"gold":${one},"silver":${one}}`;
+  const res=await Promise.allSettled(plan.map(({desk,a},i)=>new Promise(ok=>setTimeout(ok,i*700)).then(()=>{
+    const prompt=`${base}\nYOU ARE PART OF AN INVESTMENT COMMITTEE run like a major bank's trading floor. Other departments analyse other angles; give the view of YOUR department.\nYOUR ROLE: ${desk.name}. ${desk.brief}\nDATA:\n${data}\nReturn ONLY JSON, no other text: {"gold":${one},"silver":${one}}`;
     return callAgent(a.id,[{role:"user",content:prompt}],{json:true}).then(r=>r.json);
-  }));
+  })));
   clearInterval(tick);b.disabled=false;
-  const team=list.map((a,i)=>({id:a.id,name:PROV[a.id].name,model:S.models[a.id]||a.model,role:list.length>1?ROLES[a.id][0]:"Senior trader",
+  const team=plan.map(({desk,a},i)=>({id:a.id,desk:desk.id,name:PROV[a.id].name,model:S.models[a.id]||a.model,role:desk.name,
     ok:res[i].status==="fulfilled"&&res[i].value&&(res[i].value.gold||res[i].value.silver),
     r:res[i].status==="fulfilled"?res[i].value:null,err:res[i].status==="rejected"?String(res[i].reason&&res[i].reason.message||res[i].reason):"No usable answer"}));
   const good=team.filter(t=>t.ok);
   if(!good.length){st.innerHTML=`<span class="err">No agent answered. ${esc(team.map(t=>(t.err.startsWith(t.name)?t.err:t.name+": "+t.err)).join(" · "))}</span>`;return}
-  S.ai={gold:vote("gold",good),silver:vote("silver",good),team:team.map(t=>({name:t.name,model:t.model,role:t.role,ok:!!t.ok,err:t.ok?"":t.err,
+  for(const m of ["gold","silver"]){const Q=quant(m),p=num(S.data[m]&&S.data[m].price);if(!p||S.sample)continue;
+    const v={};for(const t of good)if(t.r[m]&&["BUY","SELL","HOLD"].includes(t.r[m].verdict))v[t.desk]=t.r[m].verdict;
+    if(Q&&Q.reliable)v.model=qVerdict(Q);
+    const last=S.aiHist.find(h=>h.metal===m);if(last&&Date.now()-new Date(last.at)<3*36e5)S.aiHist=S.aiHist.filter(h=>h!==last);
+    S.aiHist.unshift({at:new Date().toISOString(),metal:m,price:p,v});}
+  S.aiHist=S.aiHist.slice(0,400);
+  S.ai={gold:vote("gold",good),silver:vote("silver",good),team:team.map(t=>({name:t.name,desk:t.desk,model:t.model,role:t.role,ok:!!t.ok,err:t.ok?"":t.err,
     gold:t.r&&t.r.gold?{verdict:t.r.gold.verdict,confidence:t.r.gold.confidence,summary:t.r.gold.summary}:null,
     silver:t.r&&t.r.silver?{verdict:t.r.silver.verdict,confidence:t.r.silver.confidence,summary:t.r.silver.summary}:null})),
     at:new Date().toISOString(),dataAt:S.data.asOf};
@@ -524,18 +546,25 @@ async function runAI(){
   checkAlerts();
 }
 function vote(m,good){
-  const ops=good.map(t=>({...t.r[m],who:t.name,role:t.role})).filter(o=>o&&["BUY","SELL","HOLD"].includes(o.verdict));
+  const rel=deskRel();
+  const ops=good.map(t=>({...t.r[m],who:t.name,role:t.role,desk:t.desk})).filter(o=>o&&["BUY","SELL","HOLD"].includes(o.verdict));
   if(!ops.length)return null;
-  const c={BUY:0,SELL:0,HOLD:0};ops.forEach(o=>c[o.verdict]++);
-  const top=Object.keys(c).sort((a,b)=>c[b]-c[a])[0];
-  const win=c[top]>ops.length/2?top:"HOLD";
+  const Q=quant(m);
+  if(Q&&Q.reliable)ops.push({verdict:qVerdict(Q),confidence:Math.round(Math.abs(Q.p-.5)*200),desk:"model",role:"In-house learning model",who:"model",summary:`Probability of a rise over 10 days: ${Math.round(Q.p*100)}% (tested accuracy ${Math.round(Q.acc*100)}%).`,reasons:[],risks:[]});
+  for(const o of ops){const r=rel[o.desk];o.wt=(r?Math.max(.5,Math.min(1.6,r.rel/.5)):1)*(.6+(num(o.confidence)??50)/250)}
+  const c={BUY:0,SELL:0,HOLD:0},cw={BUY:0,SELL:0,HOLD:0};ops.forEach(o=>{c[o.verdict]++;cw[o.verdict]+=o.wt});
+  const tw=ops.reduce((a,o)=>a+o.wt,0);
+  const top=Object.keys(cw).sort((a,b)=>cw[b]-cw[a])[0];
+  let win=cw[top]>tw/2?top:"HOLD",veto="";
+  const cro=ops.find(o=>o.desk==="cro");
+  if(win==="BUY"&&cro&&cro.verdict!=="BUY"&&(num(cro.confidence)??0)>=75){win="HOLD";veto="The Chief Risk Officer vetoed the BUY. "}
   const maj=ops.filter(o=>o.verdict===win);const pick=maj.length?maj:ops;
   const med=k=>{const v=pick.map(o=>num(o.levels&&o.levels[k])).filter(x=>x!=null).sort((a,b)=>a-b);return v.length?v[Math.floor(v.length/2)]:null};
   const avg=pick.reduce((s,o)=>s+(num(o.confidence)??50),0)/pick.length;
   const uniq=a=>[...new Set(a.filter(Boolean).map(String))];
   const tally=`${c.BUY} BUY · ${c.HOLD} HOLD · ${c.SELL} SELL`;
   return {verdict:win,confidence:Math.round(avg*(maj.length?maj.length/ops.length:.5)),horizon:pick[0].horizon,
-    summary:(ops.length>1?(c[top]>ops.length/2?`${c[win]} of ${ops.length} agents say ${win} (${tally}). `:`No majority (${tally}), so the team says HOLD. `):"")+(pick[0].summary||""),
+    summary:veto+(ops.length>1?(cw[top]>tw/2&&!veto?`${c[win]} of ${ops.length} committee members say ${win} (${tally}), weighted by their track records. `:veto?`(${tally}) `:`No weighted majority (${tally}), so the committee says HOLD. `):"")+(pick[0].summary||""),
     reasons:uniq(pick.flatMap(o=>(o.reasons||[]).slice(0,2))).slice(0,6),risks:uniq(ops.flatMap(o=>(o.risks||[]).slice(0,2))).slice(0,6),
     bullCase:pick[0].bullCase,bearCase:(ops.find(o=>/risk/i.test(o.role))||pick[0]).bearCase,
     levels:{entry:med("entry"),stop:med("stop"),target:med("target")},
@@ -714,7 +743,7 @@ function buildSample(){
     if(r.sources&&r.sources.length&&v&&typeof v==="object"){v.sources=[...(Array.isArray(v.sources)?v.sources:[]),...r.sources].slice(0,20)}return v};
 }
 function renderAgents(){
-  $("agentCfg").innerHTML=Object.keys(PROV).map(id=>`<div class="agent"><b>${PROV[id].name}</b> <small>· ${esc(ROLES[id][0])} · ${PROV[id].note} <a href="${PROV[id].keyUrl}" target="_blank" rel="noopener">Get a free key</a></small>
+  $("agentCfg").innerHTML=Object.keys(PROV).map(id=>`<div class="agent"><b>${PROV[id].name}</b> <small>· ${esc(DESKS.filter(d=>d.prov===id).map(d=>d.name).join(" + "))} · ${PROV[id].note} <a href="${PROV[id].keyUrl}" target="_blank" rel="noopener">Get a free key</a></small>
     <div class="form"><div><label for="k_${id}">API key</label><input id="k_${id}" data-k="${id}" type="password" autocomplete="off" value="${esc(S.keys[id])}"></div>
     <div><label for="m_${id}">Model</label><select id="m_${id}" data-m="${id}"><option value="${esc(S.models[id])}">${esc(S.models[id]||"Add a key first")}</option></select></div></div>
     <p class="mute" id="st_${id}">${S.keys[id]?(S.models[id]?"Ready.":"Checking…"):"Not added."}</p></div>`).join("");
@@ -771,7 +800,7 @@ function tech(k){
   return {price:last,chg1w_pct:n>5?(last/c[n-6]-1)*100:null,chg1m_pct:n>21?(last/c[n-22]-1)*100:null,sma20:sma(20),sma50:sma(50),sma200:sma(200),
     rsi14:l===0?100:100-100/(1+g/l),atr14:atr,high52w:Math.max(...y.map(x=>x.h)),low52w:Math.min(...y.map(x=>x.l)),
     support:Math.min(...m.map(x=>x.l)),resistance:Math.max(...m.map(x=>x.h)),
-    candles:k.slice(-190).map(x=>[x.t||0,+x.o.toPrecision(6),+x.h.toPrecision(6),+x.l.toPrecision(6),+x.c.toPrecision(6)])};
+    candles:k.slice(-400).map(x=>[x.t||0,+x.o.toPrecision(6),+x.h.toPrecision(6),+x.l.toPrecision(6),+x.c.toPrecision(6)])};
 }
 async function fetchMarket(){
   const out={sources:[]},errs=[];
@@ -797,10 +826,12 @@ async function refresh(){
 
   b.disabled=true;const t0=Date.now();const tick=setInterval(()=>{st.textContent=`Searching markets and news… ${Math.round((Date.now()-t0)/1000)}s`},1000);
   try{
+    const nsP=scanNews().catch(()=>null);
     const [mk,ai]=await Promise.allSettled([fetchMarket(),sampleFn&&searchAgent()?sampleFn.json(PROMPT(),{webSearch:true}):Promise.reject(new Error("add a Gemini or Groq key for news and macro"))]);
     const d=clean(ai.status==="fulfilled"&&ai.value||{}),M=mk.status==="fulfilled"?mk.value:{};
     for(const m of ["gold","silver"])if(M[m])for(const f in M[m])if(M[m][f]!=null)d[m][f]=M[m][f];
     if(M.sources)d.sources=[...M.sources,...d.sources].slice(0,20);
+    try{const raw=await nsP;if(raw)mergeNews(d,raw)}catch(e){}
     if(ai.status!=="fulfilled")d.asOf=new Date().toISOString();
     if(!d.gold.price&&!d.silver.price)throw new Error("No prices. "+[mk.reason&&mk.reason.message,ai.reason&&ai.reason.message].filter(Boolean).join(" · "));
     const aiNote=ai.status==="fulfilled"?"":` Prices and technicals are live; news and macro are missing (${ai.reason&&ai.reason.message}).`;
@@ -836,8 +867,8 @@ setInterval(tick,30000);
 $("chatF").addEventListener("submit",ask);
 const posIn=()=>{S.pos[S.metal]={e:$("pEntry").value,q:$("pQty").value};save();const A=analyse(S.metal);if(A)$("posOut").innerHTML=posAdvice(A)};
 $("pEntry").oninput=posIn;$("pQty").oninput=posIn;
-const setIn=()=>{S.set={acc:num($("sAcc").value)||10000,risk:Math.min(10,num($("sRisk").value)||1),buy:num($("sBuy").value)??30,sell:num($("sSell").value)??-30,mode:$("sMode").value};save();render()};
-for(const id of ["sAcc","sRisk","sBuy","sSell","sMode"])$(id).onchange=setIn;
+const setIn=()=>{S.set={acc:num($("sAcc").value)||10000,risk:Math.min(10,num($("sRisk").value)||1),buy:num($("sBuy").value)??30,sell:num($("sSell").value)??-30,mode:$("sMode").value,com:$("sCom").value};save();render()};
+for(const id of ["sAcc","sRisk","sBuy","sSell","sMode","sCom"])$(id).onchange=setIn;
 $("manual").addEventListener("change",e=>{const f=e.target.dataset.f;if(!f)return;S.data[S.metal][f]=num(e.target.value);S.data.asOf=new Date().toISOString();save();render()});
 
 /* ---------- pro: chart ---------- */
@@ -993,6 +1024,148 @@ $("lMetal").onchange=()=>{const m=$("lMetal").value,c=S.sample?null:num(S.data[m
 
 function renderPro(){renderJournal();renderTrack();renderLevels();prefillTrade()}
 
+/* ---------- in-house learning model ---------- */
+const QM={};
+function qFeat(c,h,l,i){
+  const L=Math.log,r=k=>L(c[i]/c[i-k]),sma=k=>{let s=0;for(let j=i-k+1;j<=i;j++)s+=c[j];return s/k};
+  let a=0;for(let j=i-13;j<=i;j++)a+=Math.max(h[j]-l[j],Math.abs(h[j]-c[j-1]),Math.abs(l[j]-c[j-1]));a/=14;
+  let g=0,d=0;for(let j=i-13;j<=i;j++){const x=c[j]-c[j-1];g+=Math.max(x,0);d+=Math.max(-x,0)}
+  const sd=k=>{let m=0,v=0;for(let j=i-k+1;j<=i;j++)m+=L(c[j]/c[j-1]);m/=k;for(let j=i-k+1;j<=i;j++)v+=(L(c[j]/c[j-1])-m)**2;return Math.sqrt(v/k)};
+  let hi=-1e9,lo=1e9;for(let j=i-19;j<=i;j++){hi=Math.max(hi,h[j]);lo=Math.min(lo,l[j])}
+  return [r(1),r(5),r(20),r(60),(c[i]-sma(20))/a,(c[i]-sma(50))/a,(g+d===0?0:g/(g+d)-.5),a/c[i],sd(10)/(sd(60)||1e-9),hi>lo?(c[i]-lo)/(hi-lo)-.5:0];
+}
+const QF=["1-day move","1-week move","1-month move","3-month move","distance from 20-day avg","distance from 50-day avg","RSI","daily range","volatility jump","position in 20-day range"];
+function lr(X,y,it=400,lam=.02){
+  const n=X.length,k=X[0].length,w=new Array(k+1).fill(0);
+  for(let t=0;t<it;t++){const gr=new Array(k+1).fill(0);
+    for(let i=0;i<n;i++){let z=w[k];for(let j=0;j<k;j++)z+=w[j]*X[i][j];const e=1/(1+Math.exp(-z))-y[i];for(let j=0;j<k;j++)gr[j]+=e*X[i][j];gr[k]+=e}
+    for(let j=0;j<=k;j++)w[j]-=.5*(gr[j]/n+(j<k?lam*w[j]:0))}
+  return w;
+}
+const lp=(w,x)=>{let z=w[x.length];for(let j=0;j<x.length;j++)z+=w[j]*x[j];return 1/(1+Math.exp(-z))};
+function quant(metal){
+  const k=S.data[metal]&&S.data[metal].candles;if(!k||k.length<160)return null;
+  const key=k.length+":"+k[k.length-1][0]+":"+k[k.length-1][4];if(QM[metal]&&QM[metal].key===key)return QM[metal].v;
+  const c=k.map(r=>r[4]),h=k.map(r=>r[2]),l=k.map(r=>r[3]),H=10,n=c.length;
+  const F=[],Y=[],idx=[];for(let i=61;i<n;i++){F.push(qFeat(c,h,l,i));idx.push(i);Y.push(i+H<n?(c[i+H]>c[i]?1:0):null)}
+  const lab=F.map((f,j)=>j).filter(j=>Y[j]!=null);if(lab.length<80)return null;
+  const split=Math.floor(lab.length*.7),tr=lab.slice(0,split),te=lab.slice(split+H);
+  const norm=rows=>{const m=[],s=[];for(let j=0;j<F[0].length;j++){const v=rows.map(r=>F[r][j]);const mu=v.reduce((a,b)=>a+b,0)/v.length;m.push(mu);s.push(Math.sqrt(v.reduce((a,b)=>a+(b-mu)**2,0)/v.length)||1)}return x=>x.map((v,j)=>Math.max(-4,Math.min(4,(v-m[j])/s[j])))};
+  const N1=norm(tr),w1=lr(tr.map(j=>N1(F[j])),tr.map(j=>Y[j]));
+  let hit=0,up=0,eq=1,bh=1,peak=1,dd=0;
+  for(const j of te){const p=lp(w1,N1(F[j]));if((p>=.5?1:0)===Y[j])hit++;up+=Y[j];
+    const i=idx[j];if(i+1<n){const rr=c[i+1]/c[i]-1;eq*=1+(p>=.55?rr:0);bh*=1+rr;peak=Math.max(peak,eq);dd=Math.max(dd,1-eq/peak)}}
+  const acc=te.length?hit/te.length:0,base=te.length?up/te.length:.5;
+  const N2=norm(lab),w2=lr(lab.map(j=>N2(F[j])),lab.map(j=>Y[j]));
+  const p=lp(w2,N2(F[F.length-1]));
+  const top=w2.slice(0,-1).map((v,j)=>({f:QF[j],v})).sort((a,b)=>Math.abs(b.v)-Math.abs(a.v)).slice(0,3);
+  const v={p,acc,base,tests:te.length,train:lab.length,strat:eq-1,bh:bh-1,dd,top,reliable:te.length>=40&&acc>=.53&&acc>Math.max(base,1-base)};
+  QM[metal]={key,v};return v;
+}
+const qVerdict=Q=>Q.p>=.58?"BUY":Q.p<=.42?"SELL":"HOLD";
+const qBrief=m=>{const Q=quant(m);return Q?{probRise10d:+Q.p.toFixed(3),testedAccuracy:+Q.acc.toFixed(3),reliable:Q.reliable,verdict:qVerdict(Q),strongestInputs:Q.top.map(t=>t.f)}:null};
+function renderQuant(){
+  const Q=quant(S.metal),el=$("quant");
+  if(!Q){el.innerHTML='<p class="mute">The model needs at least 160 days of live price history. It trains itself after each update.</p>';return}
+  const v=qVerdict(Q),pc=x=>(x>=0?"+":"")+(x*100).toFixed(1)+"%";
+  el.innerHTML=`<div class="ai-v"><span class="big" style="font-size:44px;color:${COL[v]}">${Math.round(Q.p*100)}%</span><span>chance ${S.metal} is higher in 10 trading days · model says <b style="color:${COL[v]}">${v}</b></span></div>
+  <div class="grid" style="margin-top:10px"><div class="kv"><b style="color:${Q.reliable?"var(--buy)":"var(--sell)"}">${Math.round(Q.acc*100)}%</b><span>Right on ${Q.tests} days it never saw (always guessing the more common direction: ${Math.round(Math.max(Q.base,1-Q.base)*100)}%)</span></div>
+  <div class="kv"><b style="color:${plc(Q.strat)}">${pc(Q.strat)}</b><span>Test-period return if you followed it</span></div><div class="kv"><b>${pc(Q.bh)}</b><span>Buy and hold, same period</span></div><div class="kv"><b>${(Q.dd*100).toFixed(1)}%</b><span>Its worst drop in the test</span></div></div>
+  <p>${Q.reliable?'<b style="color:var(--buy)">Trusted.</b> It beat the simple baseline on days it never saw, so it votes on the committee and counts in the score.':'<b style="color:var(--sell)">Not trusted right now.</b> It did not beat the simple baseline on unseen days, so it does not vote and is left out of the score until it does.'}</p>
+  <p class="mute">How it learns: a logistic-regression model trains on ${Q.train} days of ${S.metal} price history, using 10 inputs such as momentum, RSI, volatility and distance from averages. It first tests itself on the most recent 30%, then retrains on everything each time new data arrives. Strongest inputs now: ${Q.top.map(t=>esc(t.f)).join(", ")}.</p>`;
+}
+
+/* ---------- committee learning: which department has been right ---------- */
+let RELC=null;
+function deskRel(){
+  const key=S.aiHist.length+":"+(S.aiHist[0]&&S.aiHist[0].at)+":"+(S.data.gold&&S.data.gold.candles?S.data.gold.candles.length+":"+S.data.gold.candles[S.data.gold.candles.length-1][0]:0);
+  if(RELC&&RELC.key===key)return RELC.v;
+  const out={};
+  for(const e of S.aiHist){const k=S.data[e.metal]&&S.data[e.metal].candles;if(!k)continue;
+    const t=new Date(e.at).getTime()+7*864e5,r=k.find(x=>x[0]&&x[0]>=t);if(!r)continue;
+    const ret=r[4]/e.price-1;
+    for(const d in e.v){const vv=e.v[d];if(vv==="HOLD")continue;const o=out[d]||(out[d]={ok:0,n:0});o.n++;if(vv==="BUY"?ret>.002:ret<-.002)o.ok++}}
+  for(const d in out)out[d].rel=(out[d].ok+2)/(out[d].n+4);
+  RELC={key,v:out};return out;
+}
+
+/* ---------- risk desk ---------- */
+function rets(k,n){const c=k.map(r=>r[4]),o=[];for(let i=Math.max(1,c.length-n);i<c.length;i++)o.push(Math.log(c[i]/c[i-1]));return o}
+const sdev=a=>{const m=a.reduce((x,y)=>x+y,0)/a.length;return Math.sqrt(a.reduce((x,y)=>x+(y-m)**2,0)/a.length)};
+const RSK={};
+function risk(metal,A){
+  const k=S.data[metal]&&S.data[metal].candles;if(!k||k.length<80||!A)return null;
+  const long=A.final!=="SELL";
+  const key=k.length+":"+k[k.length-1][4]+":"+A.entry+":"+A.stop+":"+A.target+":"+long;if(RSK[metal]&&RSK[metal].key===key)return RSK[metal].v;
+  const r1=rets(k,250),sd=sdev(r1.slice(-60)),c=k.map(x=>x[4]),last=c[c.length-1];
+  let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+  const mu=r1.reduce((a,b)=>a+b,0)/r1.length,dm=r1.map(x=>x-mu);
+  const E=long?A.entry:last,St=A.stop,T=A.target;let tf=0,sf=0;const ends=[];
+  for(let s=0;s<3000;s++){let p=E,done=false;for(let d=0;d<20;d++){p*=Math.exp(dm[Math.floor(rnd()*dm.length)]);
+      if(d===9)ends.push(p*last/E);
+      if(done)continue;
+      if(long){if(p<=St){sf++;done=true}else if(p>=T){tf++;done=true}}
+      else{if(p>=St){sf++;done=true}else if(p<=T){tf++;done=true}}}}
+  ends.sort((a,b)=>a-b);
+  const yr=c.slice(-252);let pk=yr[0],mdd=0;for(const x of yr){pk=Math.max(pk,x);mdd=Math.max(mdd,1-x/pk)}
+  const vols=[];for(let i=20;i<=r1.length;i++)vols.push(sdev(r1.slice(i-20,i)));const vnow=vols[vols.length-1],vp=vols.filter(v=>v<=vnow).length/vols.length;
+  const pT=(tf+sf)?tf/(tf+sf):null,rw=Math.abs(T-E),rk=Math.abs(E-St),b=rk?rw/rk:null;
+  const kelly=pT!=null&&b?pT-(1-pT)/b:null;
+  const v={sd,var10:1.645*sd*Math.sqrt(10),p5:ends[Math.floor(ends.length*.05)],p95:ends[Math.floor(ends.length*.95)],
+    pT,b,ev:pT!=null?pT*rw-(1-pT)*rk:null,kelly,mdd,cdd:1-last/Math.max(...yr),vp};
+  RSK[metal]={key,v};return v;
+}
+function corr(){
+  const g=S.data.gold&&S.data.gold.candles,s=S.data.silver&&S.data.silver.candles;if(!g||!s)return null;
+  const day=t=>Math.floor(t/864e5),ms=new Map(s.map(r=>[day(r[0]),r[4]]));const a=[],b=[];let pg=null,ps=null;
+  for(const r of g.slice(-90)){const x=ms.get(day(r[0]));if(x==null||!r[0])continue;if(pg){a.push(Math.log(r[4]/pg));b.push(Math.log(x/ps))}pg=r[4];ps=x}
+  if(a.length<30)return null;const ma=a.reduce((x,y)=>x+y,0)/a.length,mb=b.reduce((x,y)=>x+y,0)/b.length;let n=0,da=0,db=0;
+  for(let i=0;i<a.length;i++){n+=(a[i]-ma)*(b[i]-mb);da+=(a[i]-ma)**2;db+=(b[i]-mb)**2}return da&&db?n/Math.sqrt(da*db):null;
+}
+const rBrief=m=>{const A=analyse(m);if(!A)return null;A.final=combine(A).final;const r=risk(m,A);return r?{plan:A.final==="SELL"?"exit/short":"long",prob_target_before_stop:r.pT==null?null:+r.pT.toFixed(2),rewardToRisk:r.b&&+r.b.toFixed(2),var95_10d_pct:+(r.var10*100).toFixed(2),volatilityPercentile1y:+r.vp.toFixed(2),drawdownFrom1yHigh_pct:+(r.cdd*100).toFixed(1),range10d_90pct:[+r.p5.toPrecision(6),+r.p95.toPrecision(6)]}:null};
+function renderRisk(A){
+  const el=$("risk"),r=risk(S.metal,A),d=dp(S.metal);
+  if(!r){el.innerHTML='<p class="mute">The risk desk needs live price history. Tap the update button.</p>';return}
+  const val=A.units*A.entry,H=holdings(S.metal),hv=H.value||0,pct=x=>(x*100).toFixed(1)+"%",cr=corr();
+  const halfK=r.kelly!=null?Math.max(0,r.kelly/2):null;
+  const verdict=r.pT==null?"":r.ev>0&&r.pT>=.4?'<b style="color:var(--buy)">The odds favour this plan.</b>':r.ev>0?'<b style="color:var(--hold)">Positive expected value, but the stop is hit more often than the target.</b>':'<b style="color:var(--sell)">The odds don\'t favour this plan. Skip it or wait for a better entry.</b>';
+  el.innerHTML=`<div class="grid">
+  <div class="kv"><b>${r.pT!=null?Math.round(r.pT*100)+"%":"–"}</b><span>Chance the target is hit before the stop (3,000 simulations)</span></div>
+  <div class="kv"><b>${r.b?r.b.toFixed(2)+" : 1":"–"}</b><span>Reward to risk</span></div>
+  <div class="kv"><b style="color:${plc(r.ev)}">${r.ev!=null?sgn(r.ev*A.units,0):"–"}</b><span>Expected profit per trade, USD</span></div>
+  <div class="kv"><b>${fmt(r.p5,d)} – ${fmt(r.p95,d)}</b><span>Likely price range in 10 days (90%)</span></div>
+  <div class="kv"><b style="color:var(--sell)">${fmt(r.var10*val,0)}</b><span>Worst likely 10-day loss on the planned size (95% VaR, ${pct(r.var10)})</span></div>
+  ${hv?`<div class="kv"><b style="color:var(--sell)">${fmt(r.var10*hv,0)}</b><span>Same for what you hold now (${fmt(hv,0)} USD)</span></div>`:""}
+  <div class="kv"><b>${Math.round(r.vp*100)}th</b><span>Volatility percentile, past year</span></div>
+  <div class="kv"><b>${pct(r.cdd)}</b><span>Below the 1-year high (worst fall in the year: ${pct(r.mdd)})</span></div>
+  <div class="kv"><b>${halfK!=null?pct(Math.min(halfK,1)):"–"}</b><span>Half-Kelly bet size (your setting risks ${S.set.risk}% per trade)</span></div>
+  ${cr!=null?`<div class="kv"><b>${cr.toFixed(2)}</b><span>Gold–silver correlation (90 days)</span></div>`:""}</div>
+  <p style="margin-top:10px">${verdict}${r.vp>.85?" Volatility is unusually high, so noise is more likely to hit the stop.":""}${cr!=null&&cr>.8&&holdings("gold").qty&&holdings("silver").qty?" Gold and silver are moving almost together, so holding both adds little diversification.":""}</p>
+  <p class="mute">The simulations replay random sequences of real daily moves from the past year. Kelly is the mathematically best bet size for these odds; professionals usually use half of it. It never needs leverage. Based on the trade plan above (${A.final==="SELL"?"exit or short":"long"}).</p>`;
+}
+
+/* ---------- worldwide news scanner (GDELT) ---------- */
+const LEX=[[/rate cuts?|cuts? rates|dovish|easing|stimulus/i,1.2],[/weak(er)? dollar|dollar (falls|slips|weakens|drops|slides|eases)/i,1.2],[/safe[- ]haven|geopolitic|tension|conflict|\bwar\b|missile|attack|sanction/i,.9],
+  [/inflation (rises|jumps|heats|surges|accelerat)|hot inflation|cpi (beats|tops|hotter)/i,.7],[/central banks? (buy|add|purchas)|etf inflows?|record demand|demand (surges|jumps)/i,1],[/record high|all[- ]time high|rall(y|ies)|surg(e|es)|soar|jumps?|climbs?|gains?/i,.8],
+  [/rate hikes?|hikes? rates|hawkish|tighten/i,-1.2],[/strong(er)? dollar|dollar (rises|gains|strengthens|jumps|climbs|firms)/i,-1.2],[/yields? (rise|jump|climb|surge)/i,-.9],[/sell[- ]?off|outflows?|slump|tumbles?|plunges?|slides?|\bfalls?\b|\bdrops?\b|retreats?|\blower\b/i,-.8],[/ceasefire|peace (deal|talks)|eases? tension/i,-.6]];
+function scoreNews(arts){
+  const seen=new Set(),out=[];
+  for(const a of arts||[]){const t=String(a.title||"").trim();if(t.length<15)continue;const kk=t.toLowerCase().slice(0,60);if(seen.has(kk))continue;seen.add(kk);
+    if(!/gold|silver|bullion|precious|fed\b|dollar|yield|inflation|treasur/i.test(t))continue;
+    let s=0;for(const [re,w] of LEX)if(re.test(t))s+=w;
+    const metal=/silver/i.test(t)?"silver":/gold|bullion|precious/i.test(t)?"gold":"macro";
+    out.push({title:t.slice(0,200),source:String(a.domain||a.source||"GDELT").slice(0,40),url:/^https:\/\//.test(a.url||"")?a.url:"",metal,sentiment:Math.max(-2,Math.min(2,Math.round(s)))});}
+  return out.slice(0,40);
+}
+const GDELT="https://api.gdeltproject.org/api/v2/doc/doc?query="+encodeURIComponent('(gold OR silver OR bullion) (price OR prices OR fed OR dollar OR ounce) sourcelang:english')+"&mode=artlist&maxrecords=75&format=json&timespan=2d&sort=datedesc";
+async function scanNews(){const j=await getJSON(GDELT);return (j&&j.articles||[]).map(a=>({title:a.title,url:a.url,domain:a.domain}))}
+function mergeNews(d,raw){
+  const sc=scoreNews(raw);if(!sc.length)return 0;
+  const have=new Set(d.news.map(n=>n.title.toLowerCase().slice(0,60)));
+  const add=sc.filter(n=>!have.has(n.title.toLowerCase().slice(0,60))&&n.sentiment!==0).slice(0,d.news.length?8:16);
+  d.news=[...d.news,...add];d.sources=[...d.sources,{title:`Worldwide news scan: ${sc.length} headlines checked from GDELT`,url:"https://www.gdeltproject.org/"}].slice(0,22);return add.length;
+}
+
 render();renderLog(S.localLog);alwaysUI();
 /* ---------- cloud checker ---------- */
 window.serverRun=async o=>{
@@ -1006,13 +1179,15 @@ window.serverRun=async o=>{
   for(const m of ["gold","silver"])if(M[m])for(const f in M[m])if(M[m][f]!=null)d[m][f]=M[m][f];
   for(const k of ["dxy","us10y"])if(M[k])for(const f in M[k])if(M[k][f]!=null)d[k][f]=M[k][f];
   d.sources=[...(M.sources||[]),...d.sources].slice(0,20);d.asOf=new Date().toISOString();
+  if(Array.isArray(M.newsRaw))mergeNews(d,M.newsRaw);
+  if(Array.isArray(o.aiHist))S.aiHist=o.aiHist;
   S.data=d;S.sample=false;S.fetchedAt=d.asOf;S.ai=o.prevAI||null;
   const rules={};for(const m of ["gold","silver"]){const A=analyse(m);if(A)rules[m]=A.act}
   const changed=!o.prevRules||Object.keys(rules).some(m=>rules[m]!==o.prevRules[m]);
   let ranAgents=false;if(agents().length&&(o.forceAgents||changed||!S.ai)){await runAI();ranAgents=true}
   const sig=signals(),plans={};
   for(const m of ["gold","silver"]){const A=analyse(m);if(A){A.final=combine(A).final;plans[m]={entry:A.entry,etype:A.etype,stop:A.stop,target:A.target}}}
-  return {data:S.data,ai:S.ai,signals:sig,plans,rules,searched:!!srch,srchErr,ranAgents,agentNote:$("aiStatus").textContent};
+  return {aiHist:S.aiHist,data:S.data,ai:S.ai,signals:sig,plans,rules,searched:!!srch,srchErr,ranAgents,agentNote:$("aiStatus").textContent};
 };
 const CLOUD=(()=>{const h=location.hostname.match(/^([^.]+)\.github\.io$/);const r=location.pathname.split("/").filter(Boolean)[0];
   return h&&r?`https://raw.githubusercontent.com/${h[1]}/${r}/data/latest.json`:null})();
@@ -1024,6 +1199,7 @@ async function pullCloud(){
     const age=Math.round((Date.now()-new Date(j.at))/6e4);
     el.innerHTML=`<p><b style="color:var(--buy)">Running.</b> Last check ${age<1?"just now":age<120?age+" min ago":Math.round(age/60)+" h ago"}${j.skipped?" (market closed)":""}.</p>${j.note?`<p class="mute">${esc(j.note)}</p>`:""}`;
     if(Array.isArray(j.history)){S.cloudHist=j.history.slice(0,60);save();renderPro()}
+    if(Array.isArray(j.aiHist)){const ks=new Set(S.aiHist.map(h=>h.metal+h.at));S.aiHist=[...S.aiHist,...j.aiHist.filter(h=>h&&h.v&&!ks.has(h.metal+h.at))].sort((a,b)=>a.at<b.at?1:-1).slice(0,400);save()}
     if(!S.cloud||!j.data||!j.data.gold)return;
     if(S.sample||!S.data.asOf||new Date(j.data.asOf)>new Date(S.data.asOf)){
       S.data=clean(j.data);S.data.asOf=j.data.asOf;if(Array.isArray(j.history))S.cloudHist=j.history.slice(0,60);S.ai=j.ai||S.ai;S.sample=false;S.fetchedAt=j.at;save();render();
@@ -1047,7 +1223,7 @@ try{matchMedia("(prefers-color-scheme: light)").addEventListener("change",applyT
 applyTheme();
 
 /* ---------- app shell: tabs, badge, updates ---------- */
-const VERSION="2026.12.16.4";
+const VERSION="2026.12.17.1";
 function go(t){
   if(!document.querySelector(`.tab[data-tab="${t}"]`))t="home";
   document.querySelectorAll(".tab").forEach(e=>e.hidden=e.dataset.tab!==t);

@@ -28,6 +28,15 @@ With all three agents, the majority vote decides. With no majority, the team say
 - **Price alerts** (Alerts tab): set "gold above 2,800" or "silver below 30". The app checks every 2 minutes while it is open and sounds the alarm and sends Telegram once the price crosses.
 - **Morning brief**: the cloud checker sends a Telegram summary each weekday after 06:00 UTC with prices, signals, key levels, upcoming events and the agents' votes.
 
+## Investment committee, learning model and risk desk
+
+- **Investment committee (AI team tab)**: five departments vote, like a bank's trading floor: Chief Economist, Geopolitics & news, Quant & technical, Flows & sentiment, and the Chief Risk Officer. Gemini runs the first two, Groq the next two and OpenRouter the risk officer; if a key is missing, another agent covers that desk. The in-house learning model votes too when it has proved itself.
+- **Learning from results**: every vote is saved. After 7 days the app checks who was right, and members with better records get more weight in later votes. The Chief Risk Officer can veto a BUY.
+- **In-house learning model**: a statistical model trains on up to 400 days of price history in your browser and in the cloud checker, tests itself on days it hasn't seen, and only counts when it beats a simple baseline.
+- **Risk desk (Signal tab)**: chance of hitting the target before the stop from 3,000 simulations, reward to risk, expected profit, 10-day price range, value at risk, volatility percentile, drawdown, half-Kelly size, and gold–silver correlation.
+- **Worldwide news scan**: headlines from the GDELT global news database, scored for their effect on metals, added to the news score.
+- **AI usage**: the full committee makes 5 AI calls per check instead of 3. If you hit free limits, choose **More → Settings → AI committee → Lean**.
+
 ## Good to know
 - Your keys are stored only in that browser, on that device. Never share the file after you've added keys to it. The keys are saved in the browser, not in the file, so the file itself is safe to share.
 - Free tiers have daily limits. Each check is 1 search by Gemini plus 1 call per agent. Checking every 1 hour stays well within the free limits.

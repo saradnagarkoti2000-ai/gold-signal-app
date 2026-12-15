@@ -55,7 +55,7 @@ function tech(k) {
   return { price: last, chg1w_pct: n > 5 ? (last / c[n - 6] - 1) * 100 : null, chg1m_pct: n > 21 ? (last / c[n - 22] - 1) * 100 : null,
     sma20: sma(20), sma50: sma(50), sma200: sma(200), rsi14: l === 0 ? 100 : 100 - 100 / (1 + g / l), atr14: atr,
     high52w: Math.max(...y.map(x => x.h)), low52w: Math.min(...y.map(x => x.l)), support: Math.min(...m.map(x => x.l)), resistance: Math.max(...m.map(x => x.h)),
-    candles: k.slice(-190).map(x => [x.t || 0, +x.o.toPrecision(6), +x.h.toPrecision(6), +x.l.toPrecision(6), +x.c.toPrecision(6)]) };
+    candles: k.slice(-400).map(x => [x.t || 0, +x.o.toPrecision(6), +x.h.toPrecision(6), +x.l.toPrecision(6), +x.c.toPrecision(6)]) };
 }
 async function spot(sym) {
   const q = await Promise.all([
@@ -110,6 +110,12 @@ if (d === 6 || (d === 0 && h < 22.9) || (d === 5 && h >= 22)) {
 }
 
 const mk = await market();
+try {
+  const q = encodeURIComponent("(gold OR silver OR bullion) (price OR prices OR fed OR dollar OR ounce) sourcelang:english");
+  const j = await getJSON(`https://api.gdeltproject.org/api/v2/doc/doc?query=${q}&mode=artlist&maxrecords=75&format=json&timespan=2d&sort=datedesc`);
+  mk.newsRaw = (j.articles || []).map(a => ({ title: a.title, url: a.url, domain: a.domain }));
+  log("News scan:", mk.newsRaw.length, "headlines");
+} catch (e) { log("News scan failed:", e.message); }
 if (!mk.gold && !mk.silver) { log("No market data at all"); writeJSON("latest.json", { ...latest, at: now.toISOString(), note: "No market data this run." }); process.exit(0); }
 
 // news & macro search at most every 3 hours (saves free AI quota)
@@ -132,7 +138,7 @@ try {
   res = await page.evaluate(o => window.serverRun(o), {
     keys: { gemini: env.GEMINI_KEY || "", groq: env.GROQ_KEY || "", openrouter: env.OPENROUTER_KEY || "" },
     td: env.TWELVEDATA_KEY || "", market: mk, cached, skipSearch: !searchDue && !!cached,
-    prevAI: latest.ai || null, prevRules: state.rules || null, forceAgents: agentsDue,
+    prevAI: latest.ai || null, prevRules: state.rules || null, forceAgents: agentsDue, aiHist: state.aiHist || [],
   });
 } finally { await browser.close(); srv.close(); }
 
@@ -174,9 +180,9 @@ if (state.lastBrief !== today && now.getUTCHours() >= 6 && d >= 1 && d <= 5) {
 if (sent.length) await telegram("Gold & silver signals\n\n" + sent.join("\n\n") + "\n\nNot financial advice. Always use the stop-loss.");
 
 const at = now.toISOString();
-writeJSON("latest.json", { at, data: res.data, ai: res.ai, signals: res.signals, plans: res.plans, history: history.slice(0, 60),
+writeJSON("latest.json", { at, data: res.data, ai: res.ai, signals: res.signals, plans: res.plans, history: history.slice(0, 60), aiHist: (res.aiHist || []).slice(0, 400),
   note: [res.searched ? "News and macro refreshed." : searchDue ? `News search unavailable (${res.srchErr}).` : "News reused from the last 3 hours.",
          res.ranAgents ? "AI agents voted." : "AI agents' last vote reused.", res.agentNote].filter(Boolean).join(" ") });
 writeJSON("state.json", { signals: Object.fromEntries(Object.entries(res.signals).map(([m, v]) => [m, v.signal])), rules: res.rules,
-  lastSearch: res.searched ? at : state.lastSearch || null, lastAgents: res.ranAgents ? at : state.lastAgents || null, lastRun: at, lastBrief: state.lastBrief || null, history: history.slice(0, 60) });
+  lastSearch: res.searched ? at : state.lastSearch || null, lastAgents: res.ranAgents ? at : state.lastAgents || null, lastRun: at, lastBrief: state.lastBrief || null, history: history.slice(0, 60), aiHist: (res.aiHist || []).slice(0, 400) });
 log("Signals:", JSON.stringify(res.signals), "| alerts sent:", sent.length);
