@@ -1,7 +1,15 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Gold & silver signals (multi-agent)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1433">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Gold & Silver">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Gold & Silver</title>
 <meta name="claude:search" content="A mobile trading assistant that gives BUY, SELL or HOLD signals for gold and silver at 1:1 leverage. It gathers live prices, technicals, dollar and yield trends, Fed outlook, events and headlines by web search, then adapts its strategy to the market regime, trading session and upcoming events. An AI analyst gives its own verdict, which is combined with the rules engine, and a chat answers questions about your trades. The AI makes the final decision. A 24/7 mode checks automatically and sounds an alarm with a banner and history when the signal turns to BUY or SELL. Shows a colour scale gauge, trade plan with stop-loss and position size, and advice for an open position.">
 <link rel="preconnect" href="https://fonts.gstatic.com">
 <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
@@ -60,38 +68,62 @@ select{width:100%;min-height:44px;background:#0b1433;border:1px solid var(--line
 .agent{border-top:1px solid var(--line);padding:12px 0}.agent .form{margin-top:6px}
 .log li{list-style:none;margin-left:-18px;padding:8px 0;border-top:1px solid var(--line)}
 @media(prefers-reduced-motion:reduce){.mark{transition:none}}
+html{scroll-padding-top:120px}
+body{padding-bottom:calc(68px + env(safe-area-inset-bottom))}
+header.app{position:sticky;top:0;z-index:20;background:rgba(11,20,51,.93);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-bottom:1px solid var(--line);padding:calc(env(safe-area-inset-top) + 8px) max(14px,env(safe-area-inset-right)) 8px max(14px,env(safe-area-inset-left))}
+header .bar{max-width:760px;margin:0 auto;display:flex;align-items:center;gap:10px}
+header .name{flex:1;font:800 19px/1 "Red Hat Display",system-ui,sans-serif;white-space:nowrap}header .name b{color:var(--hold)}
+header .seg{padding:3px}header .seg button{min-height:38px;padding:0 12px;font-size:15px}
+#refresh{border-radius:999px;display:flex;align-items:center;gap:6px;padding:0 14px;min-height:40px}
+#refresh svg{width:18px;height:18px}#refresh:disabled{opacity:1}#refresh:disabled svg{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(max-width:400px){#refresh span{display:none}#refresh{padding:0 11px}header .name{font-size:17px}}
+#updBar{max-width:760px;margin:8px auto 0;display:flex;gap:10px;align-items:center;justify-content:space-between;background:var(--acc);border-radius:12px;padding:8px 8px 8px 14px;font-weight:700;font-size:15px}
+#updBar[hidden]{display:none}#updBar button{background:#fff;color:#0b1433;min-height:38px}
+#alertBar{position:static;max-width:760px;margin:8px auto 0;font-size:15px;padding:10px 10px 10px 14px}#alertBar button{min-height:40px;white-space:nowrap}
+main{padding-top:6px}.status{margin:4px 2px 0;font-size:13px}
+.tab[hidden]{display:none}
+.tab{animation:fade .18s ease-out}@keyframes fade{from{opacity:0;transform:translateY(6px)}}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:rgba(11,20,51,.96);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+nav.tabs button{position:relative;background:none;border-radius:0;min-height:62px;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;font-weight:600;color:var(--mute)}
+nav.tabs button[aria-current=page]{color:var(--hold)}nav.tabs svg{width:25px;height:25px}
+nav.tabs button[aria-current=page] svg{transform:scale(1.08)}
+.badge{position:absolute;top:9px;left:calc(50% + 7px);width:11px;height:11px;border-radius:50%;background:var(--sell);box-shadow:0 0 0 2px #0b1433}.badge[hidden]{display:none}
+section{box-shadow:0 1px 0 #ffffff08 inset}
+@media(prefers-reduced-motion:reduce){.tab{animation:none}#refresh:disabled svg{animation:none}}
+
 </style></head><body>
-<main>
-<div class="top">
-  <h1>Gold & silver signals</h1>
-  <div class="seg" role="group" aria-label="Metal">
-    <button id="mGold" aria-pressed="true">Gold</button><button id="mSilver" aria-pressed="false">Silver</button>
+<header class="app">
+  <div class="bar">
+    <span class="name">Gold <b>&amp;</b> Silver</span>
+    <div class="seg" role="group" aria-label="Metal"><button id="mGold" aria-pressed="true">Gold</button><button id="mSilver" aria-pressed="false">Silver</button></div>
+    <button id="refresh" aria-label="Get live data"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M20 12a8 8 0 11-2.3-5.7"/><path d="M20 4v5h-5"/></svg><span>Update</span></button>
   </div>
-</div>
-<p style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0 0">
-  <button id="refresh">Get live data</button>
-  <span id="status" class="mute">Prices and technicals come from public exchange data. AI agents add news, the Fed, the dollar and yields.</span>
-</p>
-
-<section id="agentsSec"><details id="agentsDet"><summary>AI agents and your free API keys</summary>
-<p class="mute">Each agent uses your own free key, so none of this uses Claude. Keys are saved only in this browser on this device. Prices work without any key. Add Gemini or Groq so an agent can search the news, the Fed outlook and upcoming events. More agents mean more votes.</p>
-<div id="agentCfg"></div>
-<h3>Telegram alerts to your phone (optional)</h3>
-<p class="mute">In Telegram, open BotFather and send /newbot to get a bot token. Then send any message to your new bot and tap Find my chat ID.</p>
-<div class="form">
-  <div><label for="tgTok">Bot token</label><input id="tgTok" type="password" autocomplete="off"></div>
-  <div><label for="tgChat">Chat ID</label><input id="tgChat" inputmode="numeric"></div>
-</div>
-<p style="display:flex;flex-wrap:wrap;gap:10px;margin:10px 0 0"><button id="tgFind" type="button">Find my chat ID</button><button id="tgTest" type="button">Send test message</button></p>
-<p id="tgSt" class="mute"></p>
-</details></section>
-
-<div id="alertBar" role="alert" hidden></div>
+  <div id="updBar" hidden><span>A new version of the app is ready.</span><button id="updBtn">Update now</button></div>
+  <div id="alertBar" role="alert" hidden></div>
+</header>
+<main>
+<p id="status" class="mute status">Prices and technicals come from public exchange data. AI agents add news, the Fed, the dollar and yields.</p>
+<div class="tab" data-tab="home">
 <div class="hero" id="hero"></div>
-
+<section><h2>Trade plan (1:1, no margin)</h2><div id="plan"></div></section>
+<section><h2>My open position</h2>
+  <div class="form">
+    <div><label for="pEntry">Entry price (USD/oz)</label><input id="pEntry" inputmode="decimal"></div>
+    <div><label for="pQty">Ounces held</label><input id="pQty" inputmode="decimal"></div>
+  </div>
+  <div id="posOut" style="margin-top:12px"></div>
+</section>
+<section><h2>Market now</h2><div class="grid" id="mkt"></div></section>
+<section><h2>Why: score breakdown</h2><p class="mute" id="wnote" style="margin-top:-6px"></p><div id="bars"></div></section>
+<section><h2>Time & events</h2><div id="time"></div></section>
+</div>
+<div class="tab" data-tab="team" hidden>
 <section><h2>AI agents team</h2><div id="ai"></div>
 <p style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0 0"><button id="aiBtn">Ask the agents</button><span id="aiStatus" class="mute"></span></p></section>
-
+<section><h2>Headlines</h2><ul class="news" id="news"></ul></section>
+</div>
+<div class="tab" data-tab="ask" hidden>
 <section><h2>Ask the AI</h2>
 <div id="chat"></div>
 <form id="chatF">
@@ -100,25 +132,8 @@ select{width:100%;min-height:44px;background:#0b1433;border:1px solid var(--line
 <label class="chk"><input type="checkbox" id="chatWeb"> Search the web for this answer (Gemini, slower)</label>
 <button id="chatSend" type="submit">Ask</button></form>
 <p class="mute">The AI sees the same market data, the signals, your settings and your open position.</p></section>
-
-<section><h2>Trade plan (1:1, no margin)</h2><div id="plan"></div></section>
-
-<section><h2>My open position</h2>
-  <div class="form">
-    <div><label for="pEntry">Entry price (USD/oz)</label><input id="pEntry" inputmode="decimal"></div>
-    <div><label for="pQty">Ounces held</label><input id="pQty" inputmode="decimal"></div>
-  </div>
-  <div id="posOut" style="margin-top:12px"></div>
-</section>
-
-<section><h2>Why: score breakdown</h2><p class="mute" id="wnote" style="margin-top:-6px"></p><div id="bars"></div></section>
-
-<section><h2>Market now</h2><div class="grid" id="mkt"></div></section>
-
-<section><h2>Time & events</h2><div id="time"></div></section>
-
-<section><h2>Headlines</h2><ul class="news" id="news"></ul></section>
-
+</div>
+<div class="tab" data-tab="alerts" hidden>
 <section><h2>Alerts</h2>
 <p class="mute" style="margin-top:-6px">You get an alert when the final signal for gold or silver turns to BUY or SELL. Add Telegram under AI agents to also get each alert on your phone.</p>
 <p style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><button id="always">Start 24/7 mode</button></p>
@@ -130,7 +145,20 @@ select{width:100%;min-height:44px;background:#0b1433;border:1px solid var(--line
 <p class="mute">24/7 mode keeps running while this page stays open: leave it open in a computer browser tab, or keep your phone screen on. Checks pause while the market is closed. Telegram alerts are sent by this page, so they also need it to stay open, for example on a computer.</p>
 <p id="aStore" class="mute"></p>
 <ul class="log" id="aLog"></ul></section>
-
+</div>
+<div class="tab" data-tab="more" hidden>
+<section id="agentsSec"><details id="agentsDet" open><summary>AI agents and your free API keys</summary>
+<p class="mute">Each agent uses your own free key, so none of this uses Claude. Keys are saved only in this browser on this device. Prices work without any key. Add Gemini or Groq so an agent can search the news, the Fed outlook and upcoming events. More agents mean more votes.</p>
+<div id="agentCfg"></div>
+<h3>Telegram alerts to your phone (optional)</h3>
+<p class="mute">In Telegram, open BotFather and send /newbot to get a bot token. Then send any message to your new bot and tap Find my chat ID.</p>
+<div class="form">
+  <div><label for="tgTok">Bot token</label><input id="tgTok" type="password" autocomplete="off"></div>
+  <div><label for="tgChat">Chat ID</label><input id="tgChat" inputmode="numeric"></div>
+</div>
+<p style="display:flex;flex-wrap:wrap;gap:10px;margin:10px 0 0"><button id="tgFind" type="button">Find my chat ID</button><button id="tgTest" type="button">Send test message</button></p>
+<p id="tgSt" class="mute"></p>
+</details></section>
 <section>
 <details><summary>Settings</summary>
   <div class="form">
@@ -146,10 +174,13 @@ select{width:100%;min-height:44px;background:#0b1433;border:1px solid var(--line
   <div class="form" id="manual"></div>
 </details>
 </section>
-
+<section><h2>About this app</h2><p class="mute">Version <b id="verTxt"></b>. The app updates itself: when a new version is published you see "A new version of the app is ready" at the top.</p>
+<p style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><button id="updCheck">Check for updates</button><span id="updSt" class="mute"></span></p></section>
 <section><h2>Sources</h2><ul id="src"></ul>
 <p class="mute">Not financial advice. Signals are probabilities, not certainties. Always set the stop-loss.</p></section>
+</div>
 </main>
+<nav class="tabs" aria-label="Sections"><button data-go="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg><span>Signal</span></button><button data-go="team"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.2c2.9.4 5 2.8 5 5.8"/></svg><span>AI team</span></button><button data-go="ask"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Ask</span></button><button data-go="alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0112 0v5l2 2H4z"/><path d="M10 20a2 2 0 004 0"/></svg><span>Alerts</span><i class=badge id=alertBadge hidden></i></button><button data-go="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><span>More</span></button></nav>
 
 <script>
 {
@@ -412,7 +443,7 @@ const ROLES={
   openrouter:["Risk manager","Focus most on what could go wrong: event risk, stretched prices, weekend gaps, stop placement and the client's open position. Be the sceptic of the team."]};
 async function runAI(){
   const st=$("aiStatus"),b=$("aiBtn"),list=agents();
-  if(!list.length){st.innerHTML='<span class="err">Add at least one API key under AI agents first.</span>';$("agentsDet").open=true;return}
+  if(!list.length){st.innerHTML='<span class="err">Add at least one API key under AI agents first.</span>';showKeys();return}
   b.disabled=true;const t0=Date.now();const tick=setInterval(()=>{st.textContent=`${list.length} agent${list.length>1?"s are":" is"} analysing… ${Math.round((Date.now()-t0)/1000)}s`},1000);
   const one='{"verdict":"BUY|SELL|HOLD","confidence":0-100,"horizon":"e.g. 1-3 weeks","summary":"2-3 plain sentences","reasons":["..."],"risks":["..."],"bullCase":"one sentence","bearCase":"one sentence","levels":{"entry":n,"stop":n,"target":n},"positionAdvice":"advice on the trader\'s open position, or empty string if none"}';
   const base=`You are a veteran precious-metals swing trader working in a team of AI agents. Your client trades gold and silver only at 1:1 leverage (no margin, so no forced close-out; SELL means close longs, shorting only if unleveraged). Below is the current market data, the output of a rules-based signal engine, the time context and the client's account. Form your OWN independent judgement for each metal for a horizon of days to a few weeks. Weigh trend, momentum, overbought/oversold, support/resistance, the dollar, real yields and the Fed, ETF and central-bank flows, news, the gold/silver ratio, upcoming high-impact events and the time (session, weekend, holidays). The team's majority vote is the FINAL decision the client acts on and is alerted about; the rules engine is only a second opinion. Do not just copy it: disagree when the evidence says so. Prefer HOLD when the edge is unclear or event risk is high. Levels must keep the stop at a sensible distance (about 1.5-3 ATR). Write plainly for a non-expert. If dataIsSample is true, say the data is only a sample.`;
@@ -492,7 +523,7 @@ async function checkAlerts(){
   }
   save();
   if(db){try{await db.doc("alerts/state").set(S.alertState)}catch(e){}}
-  if(fired.length){showBar(fired);alarm();tgSend(fired.map(a=>`${a.metal==="gold"?"Gold":"Silver"} turned ${a.to} at ${fmt(a.price,dp(a.metal))} (score ${a.score>=0?"+":""}${a.score}). ${a.why}`).join("\n"))}
+  if(fired.length){S.unseen=true;badge();showBar(fired);alarm();tgSend(fired.map(a=>`${a.metal==="gold"?"Gold":"Silver"} turned ${a.to} at ${fmt(a.price,dp(a.metal))} (score ${a.score>=0?"+":""}${a.score}). ${a.why}`).join("\n"))}
 }
 function renderLog(list){
   $("aLog").innerHTML=list.length?list.map(a=>{const c=a.to==="BUY"?"var(--buy)":a.to==="SELL"?"var(--sell)":"var(--hold)";
@@ -514,7 +545,7 @@ async function ask(ev){
   ev.preventDefault();
   const q=$("chatQ").value.trim();if(!q)return;
   const box=$("chat");
-  if(!sampleFn){box.insertAdjacentHTML("beforeend",'<p class="err">Add at least one API key under AI agents first.</p>');$("agentsDet").open=true;return}
+  if(!sampleFn){box.insertAdjacentHTML("beforeend",'<p class="err">Add at least one API key under AI agents first.</p>');showKeys();return}
   const u=document.createElement("div");u.className="msg u";u.textContent=q;box.appendChild(u);
   const a=document.createElement("div");a.className="msg a";a.textContent="Thinking…";box.appendChild(a);
   $("chatQ").value="";$("chatSend").disabled=true;
@@ -748,9 +779,35 @@ for(const id of ["sAcc","sRisk","sBuy","sSell","sMode"])$(id).onchange=setIn;
 $("manual").addEventListener("change",e=>{const f=e.target.dataset.f;if(!f)return;S.data[S.metal][f]=num(e.target.value);S.data.asOf=new Date().toISOString();save();render()});
 
 render();renderLog(S.localLog);alwaysUI();
+/* ---------- app shell: tabs, badge, updates ---------- */
+const VERSION="2026.12.16.1";
+function go(t){
+  if(!document.querySelector(`.tab[data-tab="${t}"]`))t="home";
+  document.querySelectorAll(".tab").forEach(e=>e.hidden=e.dataset.tab!==t);
+  document.querySelectorAll("nav.tabs button").forEach(b=>{if(b.dataset.go===t)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
+  if(t==="alerts"){S.unseen=false;badge()}
+  S.tab=t;save();window.scrollTo(0,0);
+}
+function showKeys(){go("more");$("agentsDet").open=true}
+function badge(){$("alertBadge").hidden=!S.unseen}
+document.querySelectorAll("nav.tabs button").forEach(b=>b.onclick=()=>go(b.dataset.go));
+async function checkUpdate(manual){
+  if(location.protocol==="file:"){if(manual)$("updSt").textContent="Updates are checked when the app is opened from its web address.";return}
+  try{const t=await (await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"})).text();const m=t.match(/const VERSION="([^"]+)"/);
+    if(m&&m[1]!==VERSION){$("updBar").hidden=false;if(manual)$("updSt").textContent="A new version is ready. Tap Update now at the top."}
+    else if(manual)$("updSt").textContent="You have the latest version."}
+  catch(e){if(manual)$("updSt").textContent="Could not check right now."}
+}
+$("updBtn").onclick=()=>location.replace(location.pathname+"?u="+Date.now());
+$("updCheck").onclick=()=>checkUpdate(true);
+$("verTxt").textContent=VERSION;
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate()});
+setInterval(()=>checkUpdate(),30*60*1000);setTimeout(()=>checkUpdate(),3000);
+go(S.tab||"home");badge();
+
 setInterval(render,5*60*1000);
 renderAgents();buildSample();
-if(!agents().length)$("agentsDet").open=true;
+
 for(const id of Object.keys(PROV))if(S.keys[id])connect(id);
 $("aStore").textContent="Alert history is saved in this browser on this device.";
 setTimeout(tick,1500);
