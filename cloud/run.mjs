@@ -152,7 +152,7 @@ for (const m of ["gold", "silver"]) {
   if (s.signal !== prev && (s.signal === "BUY" || s.signal === "SELL")) {
     const p = res.plans[m] || {}, dp = m === "gold" ? 2 : 3, f = x => x == null ? "–" : Number(x).toLocaleString("en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp });
     const votes = (res.ai?.team || []).map(t => t[m]?.verdict).filter(Boolean);
-    const tally = votes.length ? ` · Agents: ${["BUY", "HOLD", "SELL"].map(v => `${votes.filter(x => x === v).length} ${v}`).join(", ")}` : "";
+    const tally = votes.length ? ` · Committee: ${["BUY", "HOLD", "SELL"].map(v => `${votes.filter(x => x === v).length} ${v}`).join(", ")}` : "";
     sent.push(`${m.toUpperCase()} turned ${s.signal} at ${f(s.price)} (was ${prev || "none"})\nScore ${s.score >= 0 ? "+" : ""}${s.score}${tally}\n` +
       (s.signal === "BUY" ? `${p.etype || "Entry"}: ${f(p.entry)} · Stop ${f(p.stop)} · Target ${f(p.target)}` : `At 1:1 leverage: close your ${m} position.`) +
       (s.why ? `\n${s.why}` : ""));
@@ -172,7 +172,7 @@ if (state.lastBrief !== today && now.getUTCHours() >= 6 && d >= 1 && d <= 5) {
   const ev = (res.data.events || []).filter(e => { const t = new Date(e.date) - now; return t > -3600e3 && t < 48 * 3600e3; }).slice(0, 4);
   if (ev.length) lines.push("\nNext 48h: " + ev.map(e => `${e.name} (${new Date(e.date).toUTCString().slice(17, 22)} UTC ${new Date(e.date).toUTCString().slice(0, 3)})`).join(" · "));
   const tm = res.ai?.team || [];
-  if (tm.length) lines.push("\nAI agents: " + ["gold", "silver"].map(m => { const v = tm.map(t => t[m]?.verdict).filter(Boolean); return `${m} ${["BUY", "HOLD", "SELL"].map(k => `${v.filter(x => x === k).length} ${k}`).join("/")}`; }).join(" · "));
+  if (tm.length) lines.push("\nCommittee votes: " + ["gold", "silver"].map(m => { const v = tm.map(t => t[m]?.verdict).filter(Boolean); return `${m} ${["BUY", "HOLD", "SELL"].map(k => `${v.filter(x => x === k).length} ${k}`).join("/")}`; }).join(" · "));
   await telegram(lines.join("\n") + "\n\nNot financial advice.");
   state.lastBrief = today;
 }

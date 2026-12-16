@@ -28,14 +28,25 @@ With all three agents, the majority vote decides. With no majority, the team say
 - **Price alerts** (Alerts tab): set "gold above 2,800" or "silver below 30". The app checks every 2 minutes while it is open and sounds the alarm and sends Telegram once the price crosses.
 - **Morning brief**: the cloud checker sends a Telegram summary each weekday after 06:00 UTC with prices, signals, key levels, upcoming events and the agents' votes.
 
-## Investment committee, learning model and risk desk
+## The bank: divisions, departments and control room
 
-- **Investment committee (AI team tab)**: five departments vote, like a bank's trading floor: Chief Economist, Geopolitics & news, Quant & technical, Flows & sentiment, and the Chief Risk Officer. Gemini runs the first two, Groq the next two and OpenRouter the risk officer; if a key is missing, another agent covers that desk. The in-house learning model votes too when it has proved itself.
-- **Learning from results**: every vote is saved. After 7 days the app checks who was right, and members with better records get more weight in later votes. The Chief Risk Officer can veto a BUY.
-- **In-house learning model**: a statistical model trains on up to 400 days of price history in your browser and in the cloud checker, tests itself on days it hasn't seen, and only counts when it beats a simple baseline.
-- **Risk desk (Signal tab)**: chance of hitting the target before the stop from 3,000 simulations, reward to risk, expected profit, 10-day price range, value at risk, volatility percentile, drawdown, half-Kelly size, and gold–silver correlation.
-- **Worldwide news scan**: headlines from the GDELT global news database, scored for their effect on metals, added to the news score.
-- **AI usage**: the full committee makes 5 AI calls per check instead of 3. If you hit free limits, choose **More → Settings → AI committee → Lean**.
+The AI team is organised like a top-tier investment bank:
+
+| Division | Departments | AI |
+|---|---|---|
+| Global Research | Chief Economist · Rates & FX strategy · Commodities research · Geopolitics & news | Gemini |
+| Global Markets (Sales & Trading) | Precious metals trading desk · Quantitative research · Flows & positioning · Execution desk | Groq |
+| Risk & Control | Chief Risk Officer · Liquidity & counterparty risk · Compliance & suitability · Model validation & audit | OpenRouter |
+| Asset & Wealth Management | Portfolio manager · Multi-asset strategist · Treasury · Private banker | Groq |
+| Executive committee | Chief Investment Officer (chair) | Gemini |
+
+- Each division answers in one AI call, with a separate view from each department. If a key is missing, another AI covers that division.
+- **How the decision is made:** department votes are weighted by each department's track record (checked 7 days after every vote) and the in-house learning model votes when it has proved itself. The Chief Investment Officer then reads all the reports and makes the call. The Chief Risk Officer can veto a BUY, and if the CIO and the vote point opposite ways, the answer is HOLD.
+- **Control room (AI team tab), run by the app with no AI:** compliance checks (1:1 rule, risk limit, event blackout, weekend, fresh data, concentration), treasury (cash and exposure), model validation (the learning model is approved or suspended, the committee's record) and operations (data sources, connected AIs, cloud checker).
+- **In-house learning model:** trains on up to 400 days of price history, tests itself on days it hasn't seen, and only votes when it beats a simple baseline.
+- **Risk desk (Signal tab):** chance of target before stop from 3,000 simulations, reward to risk, expected profit, 10-day range, value at risk, volatility percentile, drawdown, half-Kelly size, gold–silver correlation.
+- **Worldwide news scan:** headlines from the GDELT global news database, scored for their effect on metals.
+- **AI usage:** Full mode makes 5 AI calls per check (4 divisions + CIO). If you hit free limits, choose **More → Settings → AI committee → Lean** (one division per key, no CIO).
 
 ## Good to know
 - Your keys are stored only in that browser, on that device. Never share the file after you've added keys to it. The keys are saved in the browser, not in the file, so the file itself is safe to share.

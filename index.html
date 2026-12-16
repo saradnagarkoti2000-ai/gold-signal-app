@@ -110,6 +110,8 @@ section{box-shadow:0 1px 0 #ffffff08 inset}
 .tl{list-style:none;padding:0;margin:8px 0 0}.tl li{display:flex;gap:10px;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding:10px 0}
 .tl li button{background:none;color:var(--mute);min-height:36px;padding:0 8px;border:1px solid var(--line)}
 .pill{display:inline-block;border-radius:6px;padding:1px 7px;font-size:12px;font-weight:700;color:#0b1433}
+details.div{border-top:1px solid var(--line);padding:8px 0}details.div summary{cursor:pointer;min-height:40px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chk-l{list-style:none;padding:0}.chk-l li{padding:6px 0;border-top:1px solid var(--line)}
 </style></head><body>
 <header class="app">
   <div class="bar">
@@ -141,7 +143,7 @@ section{box-shadow:0 1px 0 #ffffff08 inset}
 <section><h2>Time & events</h2><div id="time"></div></section>
 </div>
 <div class="tab" data-tab="team" hidden>
-<section><h2>Investment committee</h2><div id="ai"></div>
+<section><h2>Investment committee</h2><p class="mute" style="margin-top:-6px">Organised like a top-tier bank: four divisions with sixteen departments report, the Chief Investment Officer decides, and the Chief Risk Officer can veto a BUY.</p><div id="ai"></div>
 <p style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0 0"><button id="aiBtn">Ask the agents</button><span id="aiStatus" class="mute"></span></p></section>
 <section><h2>Ask the AI</h2>
 <div id="chat"></div>
@@ -152,6 +154,7 @@ section{box-shadow:0 1px 0 #ffffff08 inset}
 <button id="chatSend" type="submit">Ask</button></form>
 <p class="mute">The AI sees the same market data, the signals, your settings and your open position.</p></section>
 <section><h2>In-house learning model</h2><div id="quant"></div></section>
+<section><h2>Control room</h2><p class="mute" style="margin-top:-6px">Compliance, treasury, model validation and operations, checked by the app itself on every update (no AI needed).</p><div id="ctrl"></div></section>
 <section><h2>Headlines</h2><ul class="news" id="news"></ul></section>
 </div>
 <div class="tab" data-tab="trades" hidden>
@@ -223,7 +226,7 @@ section{box-shadow:0 1px 0 #ffffff08 inset}
     <div><label for="sBuy">BUY at score ≥</label><input id="sBuy" inputmode="numeric"></div>
     <div><label for="sSell">SELL at score ≤</label><input id="sSell" inputmode="numeric"></div>
     <div><label for="sMode">Who decides</label><select id="sMode"><option value="ai">AI decides (rules as a second opinion)</option><option value="both">Rules and AI must agree (more cautious)</option></select></div>
-    <div><label for="sCom">AI committee</label><select id="sCom"><option value="full">Full: 5 departments (more AI calls)</option><option value="lean">Lean: 1 department per AI key</option></select></div>
+    <div><label for="sCom">AI committee</label><select id="sCom"><option value="full">Full bank: 16 departments + CIO (5 AI calls)</option><option value="lean">Lean: 1 division per AI key, no CIO</option></select></div>
   </div>
 </details>
 <details><summary>Edit numbers by hand</summary>
@@ -384,7 +387,7 @@ function analyse(metal){
   const riskMult=(R.vol?.5:1)*(T.week?.5:1);
   const riskAmt=st.acc*st.risk/100*riskMult;
   const units=Math.min(riskAmt/Math.abs(entry-stop),st.acc/entry);
-  return {lowData:used<50,metal,m,R,w,c,score,act,raw,conf,notes,T,entry,etype,stop,target,units,riskAmt,riskMult,k};
+  return {lowData:used<50,used,metal,m,R,w,c,score,act,raw,conf,notes,T,entry,etype,stop,target,units,riskAmt,riskMult,k};
 }
 
 /* ---------- rules + AI ---------- */
@@ -433,7 +436,7 @@ function render(){
   <div style="font-size:18px">${S.metal==="gold"?"Gold":"Silver"} ${fmt(A.m.price,d)} USD/oz · score <b>${A.score>=0?"+":""}${A.score.toFixed(0)}</b> · ${A.conf} confidence</div>
   <div class="scale" role="img" aria-label="Score ${A.score.toFixed(0)} out of -100 to +100"><div class="mark" style="left:${(A.score+100)/2}%"></div></div>
   <div class="ends"><span>Strong sell −100</span><span>Hold</span><span>Strong buy +100</span></div>
-  <div class="chips"><span class="chip">${reg}</span><span class="chip">${esc(A.T.session)}</span><span class="chip">${S.set.mode==="both"?"Rules + agents must agree":"Agents vote"}</span>${S.always?'<span class="chip" style="border-color:var(--buy)">24/7 checking on</span>':""}<span class="chip">Rules: ${A.act}</span><span class="chip">AI: ${C.ai||"not asked yet"}</span></div>
+  <div class="chips"><span class="chip">${reg}</span><span class="chip">${esc(A.T.session)}</span><span class="chip">${S.set.mode==="both"?"Rules + agents must agree":"Bank committee decides"}</span>${S.always?'<span class="chip" style="border-color:var(--buy)">24/7 checking on</span>':""}<span class="chip">Rules: ${A.act}</span><span class="chip">AI: ${C.ai||"not asked yet"}</span></div>
   <div class="note"><b>${strat}.</b>${C.why?"<br>"+esc(C.why):""}${A.notes.map(n=>"<br>"+esc(n)).join("")}</div>`;
 
   const sellTxt=A.final==="SELL";
@@ -446,7 +449,7 @@ function render(){
   <p class="mute">You risk ${fmt(A.riskAmt,0)} USD${A.riskMult<1?` (cut to ${A.riskMult*100}% because of ${[A.R.vol?"high volatility":"",A.T.week?"a big event this week":""].filter(Boolean).join(" and ")})`:""}. The position never exceeds your cash, so it can't be closed out automatically. ${sellTxt?"At 1:1, SELL means close your gold or silver. Only go short if your broker allows it without leverage.":""} ${A.R.atrEst?"ATR is estimated.":""}</p>`;
 
   $("posOut").innerHTML=posAdvice(A);
-  renderAI();drawChart(A);renderPro();renderRisk(A);renderQuant();
+  renderAI();drawChart(A);renderPro();renderRisk(A);renderQuant();renderControl(A);
   $("pEntry").value=S.pos[S.metal].e;$("pQty").value=S.pos[S.metal].q;
 
   $("wnote").textContent=`Weights shift with the regime. ${A.R.kind==="range"?"Sideways: RSI, stretch and price levels count most.":"Trending: trend and momentum count most."} Grey rows have no data.`;
@@ -485,7 +488,7 @@ function ctx(){
 }
 function renderAI(){
   const ai=S.ai&&S.ai[S.metal],el=$("ai");
-  if(!ai){el.innerHTML='<p class="mute">Five departments run like a bank\'s trading floor (Chief Economist, Geopolitics &amp; news, Quant &amp; technical, Flows &amp; sentiment, Chief Risk Officer) plus the in-house learning model each vote. Votes are weighted by each member\'s track record, and the Chief Risk Officer can veto a BUY. With no weighted majority it is HOLD. The rules act as a second opinion. Runs automatically after Get live data, or tap the button.</p>';return}
+  if(!ai){el.innerHTML='<p class="mute">Global Research, Global Markets, Risk &amp; Control and Asset &amp; Wealth Management each send four departments\' views. Votes are weighted by each department\'s track record, then the Chief Investment Officer makes the call. The Chief Risk Officer can veto a BUY, and if the CIO and the vote clash, the answer is HOLD. The rules act as a second opinion. Runs automatically after Get live data, or tap the button.</p>';return}
   const L=a=>Array.isArray(a)&&a.length?"<ul>"+a.slice(0,6).map(x=>`<li>${esc(x)}</li>`).join("")+"</ul>":"";
   const v=["BUY","SELL","HOLD"].includes(ai.verdict)?ai.verdict:"HOLD",d=dp(S.metal),k=ai.levels||{};
   el.innerHTML=`<div class="ai-v"><span class="big" style="font-size:44px;color:${COL[v]}">${v}</span><span>${num(ai.confidence)!=null?Math.round(num(ai.confidence))+"% confident":""} ${ai.horizon?"· "+esc(ai.horizon):""}</span></div>
@@ -494,81 +497,131 @@ function renderAI(){
   <div class="cols"><div><h3>Reasons</h3>${L(ai.reasons)}</div><div><h3>Risks to watch</h3>${L(ai.risks)}</div></div>
   <div class="cols"><div><h3 style="color:var(--buy)">Bull case</h3><p>${esc(ai.bullCase)}</p></div><div><h3 style="color:var(--sell)">Bear case</h3><p>${esc(ai.bearCase)}</p></div></div>
   ${ai.positionAdvice?`<h3>About your position</h3><p>${esc(ai.positionAdvice)}</p>`:""}
-  ${(S.ai.team||[]).length?"<h3>Each department's vote</h3>"+S.ai.team.map(t=>{const o=t[S.metal];const v=o&&["BUY","SELL","HOLD"].includes(o.verdict)?o.verdict:null;
-    const rr=deskRel()[t.desk];
-    return `<div class="agent"><b>${esc(t.role)}</b> <small>${esc(t.name)} · ${esc(t.model)}${rr&&rr.n?` · record ${rr.ok}/${rr.n} right`:""}</small><br>${v?`<b style="color:${COL[v]}">${v}</b> ${num(o.confidence)!=null?Math.round(num(o.confidence))+"%":""} · ${esc(o.summary||"")}`:`<span class="err">${esc(t.err||"No answer")}</span>`}</div>`}).join(""):""}
+  ${ai.rationale||ai.dissent?`<div class="note"><b>Chief Investment Officer:</b> ${esc(ai.rationale||"")}${ai.dissent?`<br><b>Strongest dissent:</b> ${esc(ai.dissent)}`:""}</div>`:""}
+  ${renderOrg()}
   <p class="mute">Team view from ${new Date(S.ai.at).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"})}${S.ai.dataAt!==S.data.asOf?". The data has changed since then, so ask again.":""}</p>`;
 }
-const DESKS=[
-  {id:"econ",prov:"gemini",name:"Chief Economist",brief:"You run the economics department, like the chief economist of a global bank. Focus on the Fed path, real yields (nominal yield minus inflation expectations), the dollar, inflation, growth and recession risk, fiscal deficits and central-bank gold buying. Explain how the macro regime drives gold and silver."},
-  {id:"geo",prov:"gemini",name:"Geopolitics & news desk",brief:"You run the news and geopolitics desk. Focus on the headlines, wars and conflicts, sanctions, elections, trade tariffs, safe-haven demand and market sentiment. Judge whether the news flow is getting more or less supportive for metals."},
-  {id:"quant",prov:"groq",name:"Quant & technical strategist",brief:"You run the quantitative and technical desk. Focus on trend, momentum, RSI, moving averages, support and resistance, volatility, the in-house learning model's probability and its tested accuracy, and the risk desk's odds. Be precise and numeric."},
-  {id:"flows",prov:"groq",name:"Flows & sentiment desk",brief:"You run the flows desk. Focus on ETF flows, central-bank buying, futures positioning (COT), physical demand from India and China, industrial demand for silver (solar, electronics), the gold/silver ratio and crowd sentiment. Watch for crowded trades."},
-  {id:"cro",prov:"openrouter",name:"Chief Risk Officer",brief:"You are the Chief Risk Officer. Your job is to protect capital. Focus on event risk, stretched prices, volatility, weekend gaps, the risk desk's value-at-risk and odds, stop placement and the client's open positions. Be the sceptic. Only approve a BUY if the risk is clearly worth it."}];
-function deskPlan(list){
+const DIVISIONS=[
+  {id:"research",prov:"gemini",name:"Global Research",depts:[
+    ["econ","Chief Economist","the Fed path, real yields, inflation, growth and recession risk, fiscal deficits"],
+    ["rates","Rates & FX strategy","Treasury yields, real yields, the dollar index and major currencies (yen, yuan, euro), central-bank policy divergence"],
+    ["commod","Commodities research","mine supply, recycling, physical demand for bars, coins and jewellery, silver's industrial demand (solar, EVs, electronics), inventories"],
+    ["geo","Geopolitics & news","wars, sanctions, elections, tariffs, safe-haven demand and the latest headline flow"]]},
+  {id:"markets",prov:"groq",name:"Global Markets (Sales & Trading)",depts:[
+    ["desk","Precious metals trading desk","price action, trend, momentum, key levels, where to enter and exit"],
+    ["quant","Quantitative research","statistics, the in-house learning model's probability and tested accuracy, volatility regimes, the risk desk's simulated odds"],
+    ["flows","Flows & positioning","ETF flows, central-bank buying, futures positioning (COT), crowded trades and retail sentiment"],
+    ["exec","Execution desk","session liquidity, spreads, best time and order type (limit or market), not entering just before big events or the weekend"]]},
+  {id:"risk",prov:"openrouter",name:"Risk & Control",depts:[
+    ["cro","Chief Risk Officer (market risk)","value at risk, stop distance, volatility, drawdown and event risk. You may veto a BUY when risk is not worth it"],
+    ["liq","Liquidity & counterparty risk","broker and custody risk at 1:1, slippage, spread widening and weekend gaps"],
+    ["comp","Compliance & suitability","the 1:1 rule, never sizing above available cash, risk per trade within the client's limit, no new entries in an event blackout, suitability for this client"],
+    ["valid","Model validation & audit","data quality and consistency, whether the rules engine and learning model are reliable now, anything in the numbers that looks wrong"]]},
+  {id:"wealth",prov:"groq",name:"Asset & Wealth Management",depts:[
+    ["pm","Portfolio manager","position size, scaling in and out, holding period, gold versus silver allocation"],
+    ["alloc","Multi-asset strategist","metals versus cash and other assets, correlation, diversification and the gold/silver ratio"],
+    ["treas","Treasury","cash on hand, how much capital to commit, keeping a cash reserve"],
+    ["pb","Private banker","the client's open positions and trade journal, and plain-language advice for this client"]]}];
+const LEAN1={id:"lean",prov:"",name:"Core committee",depts:[["econ","Chief Economist","macro, the Fed, yields and the dollar"],["desk","Precious metals trading desk","price action, levels and timing"],["cro","Chief Risk Officer (market risk)","risk, events and stops. You may veto a BUY"],["pm","Portfolio manager","sizing and the client's positions"]]};
+const CIO={id:"cio",name:"Chief Investment Officer (chair)"};
+const DEPT=Object.fromEntries([...DIVISIONS,LEAN1].flatMap(d=>d.depts.map(x=>[x[0],{name:x[1],div:d.name}])));
+DEPT.cio={name:CIO.name,div:"Executive committee"};DEPT.model={name:"In-house learning model",div:"Quantitative research"};
+function divPlan(list){
   if(!list.length)return [];
   const ids=list.map(a=>a.id);
   if(S.set.com==="lean"){
-    if(list.length===1)return [{desk:{id:"senior",name:"Senior trader",brief:"Cover every angle: macro, news, technicals, flows and risk."},a:list[0]}];
-    return list.map(a=>({desk:DESKS.find(d=>d.prov===a.id),a}));
+    if(list.length===1)return [{div:LEAN1,a:list[0]}];
+    return list.map(a=>({div:DIVISIONS.find(d=>d.prov===a.id),a}));
   }
-  let r=0;return DESKS.map(d=>({desk:d,a:ids.includes(d.prov)?list[ids.indexOf(d.prov)]:list[(r++)%list.length]}));
+  let r=0;return DIVISIONS.map(d=>({div:d,a:ids.includes(d.prov)?list[ids.indexOf(d.prov)]:list[(r++)%list.length]}));
 }
+const V3=v=>["BUY","SELL","HOLD"].includes(v);
 async function runAI(){
   const st=$("aiStatus"),b=$("aiBtn"),list=agents();
   if(!list.length){st.innerHTML='<span class="err">Add at least one API key under AI agents first.</span>';showKeys();return}
-  const plan=deskPlan(list);
-  b.disabled=true;const t0=Date.now();const tick=setInterval(()=>{st.textContent=`${plan.length} department${plan.length>1?"s are":" is"} analysing… ${Math.round((Date.now()-t0)/1000)}s`},1000);
+  const plan=divPlan(list),nd=plan.reduce((a,p)=>a+p.div.depts.length,0),chair=S.set.com!=="lean";
+  b.disabled=true;const t0=Date.now();let stage=`${nd} departments in ${plan.length} division${plan.length>1?"s":""} are analysing`;
+  const tick=setInterval(()=>{st.textContent=`${stage}… ${Math.round((Date.now()-t0)/1000)}s`},1000);
   const one='{"verdict":"BUY|SELL|HOLD","confidence":0-100,"horizon":"e.g. 1-3 weeks","summary":"2-3 plain sentences","reasons":["..."],"risks":["..."],"bullCase":"one sentence","bearCase":"one sentence","levels":{"entry":n,"stop":n,"target":n},"positionAdvice":"advice on the trader\'s open position, or empty string if none"}';
   const base=`You are a veteran precious-metals swing trader working in a team of AI agents. Your client trades gold and silver only at 1:1 leverage (no margin, so no forced close-out; SELL means close longs, shorting only if unleveraged). Below is the current market data, the output of a rules-based signal engine, the time context and the client's account. Form your OWN independent judgement for each metal for a horizon of days to a few weeks. Weigh trend, momentum, overbought/oversold, support/resistance, the dollar, real yields and the Fed, ETF and central-bank flows, news, the gold/silver ratio, upcoming high-impact events and the time (session, weekend, holidays). The team's majority vote is the FINAL decision the client acts on and is alerted about; the rules engine is only a second opinion. Do not just copy it: disagree when the evidence says so. Prefer HOLD when the edge is unclear or event risk is high. Levels must keep the stop at a sensible distance (about 1.5-3 ATR). Write plainly for a non-expert. If dataIsSample is true, say the data is only a sample.`;
   const data=ctx();
-  const res=await Promise.allSettled(plan.map(({desk,a},i)=>new Promise(ok=>setTimeout(ok,i*700)).then(()=>{
-    const prompt=`${base}\nYOU ARE PART OF AN INVESTMENT COMMITTEE run like a major bank's trading floor. Other departments analyse other angles; give the view of YOUR department.\nYOUR ROLE: ${desk.name}. ${desk.brief}\nDATA:\n${data}\nReturn ONLY JSON, no other text: {"gold":${one},"silver":${one}}`;
+  const dep='{"verdict":"BUY|SELL|HOLD","confidence":0-100,"summary":"1-2 plain sentences from this department"}';
+  const res=await Promise.allSettled(plan.map(({div,a},i)=>new Promise(ok=>setTimeout(ok,i*700)).then(()=>{
+    const roles=div.depts.map(d=>`- "${d[0]}": ${d[1]}. Focus on ${d[2]}.`).join("\n");
+    const prompt=`${base}\nYOU ARE THE ${div.name.toUpperCase()} DIVISION of a top-tier investment bank, advising its investment committee. Answer separately for each department below, each from its own specialist angle (they may disagree), then give the division's overall view.\nDEPARTMENTS:\n${roles}\nDATA:\n${data}\nReturn ONLY JSON, no other text: {"departments":{${div.depts.map(d=>`"${d[0]}":{"gold":${dep},"silver":${dep}}`).join(",")}},"gold":${one},"silver":${one}}`;
     return callAgent(a.id,[{role:"user",content:prompt}],{json:true}).then(r=>r.json);
   })));
+  const divs=plan.map(({div,a},i)=>{const r=res[i].status==="fulfilled"?res[i].value:null;
+    return {div,a,r,ok:!!(r&&(r.gold||r.silver||r.departments)),err:res[i].status==="rejected"?String(res[i].reason&&res[i].reason.message||res[i].reason):"No usable answer"}});
+  const good=divs.filter(d=>d.ok);
+  if(!good.length){clearInterval(tick);b.disabled=false;st.innerHTML=`<span class="err">No agent answered. ${esc(divs.map(d=>{const n=PROV[d.a.id].name;return d.err.startsWith(n)?d.err:n+": "+d.err}).join(" · "))}</span>`;return}
+  const members=[];
+  for(const d of divs)for(const [id,name] of d.div.depts){const x=d.ok&&d.r.departments&&d.r.departments[id];
+    members.push({desk:id,role:name,division:d.div.name,name:PROV[d.a.id].name,model:S.models[d.a.id]||d.a.model,ok:!!(x&&(x.gold||x.silver)),err:d.ok?"No answer for this department":d.err,
+      gold:x&&x.gold&&V3(x.gold.verdict)?x.gold:null,silver:x&&x.silver&&V3(x.silver.verdict)?x.silver:null})}
+  const pre={gold:vote("gold",members,good),silver:vote("silver",members,good)};
+  let cr=null,cerr="";const ca=list.find(a=>a.id==="gemini")||list[0];
+  if(chair){stage="The Chief Investment Officer is deciding";
+    const views=JSON.stringify({divisions:good.map(d=>({division:d.div.name,gold:d.r.gold&&{verdict:d.r.gold.verdict,confidence:d.r.gold.confidence,summary:d.r.gold.summary,risks:d.r.gold.risks},silver:d.r.silver&&{verdict:d.r.silver.verdict,confidence:d.r.silver.confidence,summary:d.r.silver.summary,risks:d.r.silver.risks}})),
+      departmentVotes:members.filter(m=>m.ok).map(m=>({department:m.role,gold:m.gold&&m.gold.verdict,silver:m.silver&&m.silver.verdict})),weightedVote:{gold:pre.gold&&pre.gold.verdict,silver:pre.silver&&pre.silver.verdict},riskVeto:{gold:pre.gold&&pre.gold.veto,silver:pre.silver&&pre.silver.veto}});
+    const cone=one.replace(/}$/,',"rationale":"why the committee decided this, naming the departments that swayed it","dissent":"the strongest opposing view"}');
+    const prompt=`${base}\nYOU ARE THE CHIEF INVESTMENT OFFICER chairing the investment committee of a top-tier bank. The divisions have reported. Weigh them like a CEO/CIO: give most weight to departments with the strongest evidence, respect the Chief Risk Officer, and prefer HOLD when the committee is split or a big event is close. Make the final call for each metal.\nCOMMITTEE REPORTS:\n${views}\nDATA:\n${data}\nReturn ONLY JSON, no other text: {"gold":${cone},"silver":${cone}}`;
+    try{cr=(await callAgent(ca.id,[{role:"user",content:prompt}],{json:true})).json}catch(e){cerr=String(e&&e.message||e)}}
   clearInterval(tick);b.disabled=false;
-  const team=plan.map(({desk,a},i)=>({id:a.id,desk:desk.id,name:PROV[a.id].name,model:S.models[a.id]||a.model,role:desk.name,
-    ok:res[i].status==="fulfilled"&&res[i].value&&(res[i].value.gold||res[i].value.silver),
-    r:res[i].status==="fulfilled"?res[i].value:null,err:res[i].status==="rejected"?String(res[i].reason&&res[i].reason.message||res[i].reason):"No usable answer"}));
-  const good=team.filter(t=>t.ok);
-  if(!good.length){st.innerHTML=`<span class="err">No agent answered. ${esc(team.map(t=>(t.err.startsWith(t.name)?t.err:t.name+": "+t.err)).join(" · "))}</span>`;return}
+  const fin={};for(const m of ["gold","silver"])fin[m]=decide(m,pre[m],cr&&cr[m]);
+  if(chair)members.push({desk:"cio",role:CIO.name,division:"Executive committee",name:PROV[ca.id].name,model:S.models[ca.id]||ca.model,ok:!!(cr&&(cr.gold||cr.silver)),err:cerr||"No usable answer",
+    gold:cr&&cr.gold&&V3(cr.gold.verdict)?{verdict:cr.gold.verdict,confidence:cr.gold.confidence,summary:cr.gold.rationale||cr.gold.summary}:null,silver:cr&&cr.silver&&V3(cr.silver.verdict)?{verdict:cr.silver.verdict,confidence:cr.silver.confidence,summary:cr.silver.rationale||cr.silver.summary}:null});
   for(const m of ["gold","silver"]){const Q=quant(m),p=num(S.data[m]&&S.data[m].price);if(!p||S.sample)continue;
-    const v={};for(const t of good)if(t.r[m]&&["BUY","SELL","HOLD"].includes(t.r[m].verdict))v[t.desk]=t.r[m].verdict;
+    const v={};for(const t of members)if(t[m])v[t.desk]=t[m].verdict;
     if(Q&&Q.reliable)v.model=qVerdict(Q);
     const last=S.aiHist.find(h=>h.metal===m);if(last&&Date.now()-new Date(last.at)<3*36e5)S.aiHist=S.aiHist.filter(h=>h!==last);
     S.aiHist.unshift({at:new Date().toISOString(),metal:m,price:p,v});}
   S.aiHist=S.aiHist.slice(0,400);
-  S.ai={gold:vote("gold",good),silver:vote("silver",good),team:team.map(t=>({name:t.name,desk:t.desk,model:t.model,role:t.role,ok:!!t.ok,err:t.ok?"":t.err,
-    gold:t.r&&t.r.gold?{verdict:t.r.gold.verdict,confidence:t.r.gold.confidence,summary:t.r.gold.summary}:null,
-    silver:t.r&&t.r.silver?{verdict:t.r.silver.verdict,confidence:t.r.silver.confidence,summary:t.r.silver.summary}:null})),
+  S.ai={gold:fin.gold,silver:fin.silver,team:members,divs:good.map(d=>({name:d.div.name,gold:d.r.gold&&{verdict:d.r.gold.verdict,confidence:d.r.gold.confidence,summary:d.r.gold.summary},silver:d.r.silver&&{verdict:d.r.silver.verdict,confidence:d.r.silver.confidence,summary:d.r.silver.summary}})),
     at:new Date().toISOString(),dataAt:S.data.asOf};
-  save();render();st.textContent=good.length<team.length?`${team.length-good.length} agent(s) failed: ${team.filter(t=>!t.ok).map(t=>(t.err.startsWith(t.name)?t.err:t.name+": "+t.err)).join(" · ")}`:"";
+  save();render();
+  const bad=divs.filter(d=>!d.ok).map(d=>`${d.div.name} (${PROV[d.a.id].name}): ${d.err}`);if(chair&&!cr)bad.push("Chief Investment Officer: "+(cerr||"no answer")+". The weighted vote decided instead");
+  st.textContent=bad.length?bad.join(" · "):"";
   checkAlerts();
 }
-function vote(m,good){
+function vote(m,members,divs){
   const rel=deskRel();
-  const ops=good.map(t=>({...t.r[m],who:t.name,role:t.role,desk:t.desk})).filter(o=>o&&["BUY","SELL","HOLD"].includes(o.verdict));
+  const ops=members.filter(t=>t[m]&&t.desk!=="cio").map(t=>({...t[m],desk:t.desk,role:t.role}));
   if(!ops.length)return null;
   const Q=quant(m);
-  if(Q&&Q.reliable)ops.push({verdict:qVerdict(Q),confidence:Math.round(Math.abs(Q.p-.5)*200),desk:"model",role:"In-house learning model",who:"model",summary:`Probability of a rise over 10 days: ${Math.round(Q.p*100)}% (tested accuracy ${Math.round(Q.acc*100)}%).`,reasons:[],risks:[]});
+  if(Q&&Q.reliable)ops.push({verdict:qVerdict(Q),confidence:Math.round(Math.abs(Q.p-.5)*200),desk:"model",role:"In-house learning model"});
   for(const o of ops){const r=rel[o.desk];o.wt=(r?Math.max(.5,Math.min(1.6,r.rel/.5)):1)*(.6+(num(o.confidence)??50)/250)}
   const c={BUY:0,SELL:0,HOLD:0},cw={BUY:0,SELL:0,HOLD:0};ops.forEach(o=>{c[o.verdict]++;cw[o.verdict]+=o.wt});
-  const tw=ops.reduce((a,o)=>a+o.wt,0);
-  const top=Object.keys(cw).sort((a,b)=>cw[b]-cw[a])[0];
-  let win=cw[top]>tw/2?top:"HOLD",veto="";
+  const tw=ops.reduce((a,o)=>a+o.wt,0),top=Object.keys(cw).sort((a,b)=>cw[b]-cw[a])[0];
+  let win=cw[top]>tw/2?top:"HOLD",veto=false;
   const cro=ops.find(o=>o.desk==="cro");
-  if(win==="BUY"&&cro&&cro.verdict!=="BUY"&&(num(cro.confidence)??0)>=75){win="HOLD";veto="The Chief Risk Officer vetoed the BUY. "}
-  const maj=ops.filter(o=>o.verdict===win);const pick=maj.length?maj:ops;
-  const med=k=>{const v=pick.map(o=>num(o.levels&&o.levels[k])).filter(x=>x!=null).sort((a,b)=>a-b);return v.length?v[Math.floor(v.length/2)]:null};
-  const avg=pick.reduce((s,o)=>s+(num(o.confidence)??50),0)/pick.length;
+  if(cro&&cro.verdict!=="BUY"&&(num(cro.confidence)??0)>=75)veto=true;
+  if(win==="BUY"&&veto)win="HOLD";
+  const dv=divs.map(d=>d.r[m]).filter(x=>x&&V3(x.verdict)),pick=dv.filter(x=>x.verdict===win),P=pick.length?pick:dv;
+  const med=k=>{const v=P.map(o=>num(o.levels&&o.levels[k])).filter(x=>x!=null).sort((a,b)=>a-b);return v.length?v[Math.floor(v.length/2)]:null};
   const uniq=a=>[...new Set(a.filter(Boolean).map(String))];
-  const tally=`${c.BUY} BUY · ${c.HOLD} HOLD · ${c.SELL} SELL`;
-  return {verdict:win,confidence:Math.round(avg*(maj.length?maj.length/ops.length:.5)),horizon:pick[0].horizon,
-    summary:veto+(ops.length>1?(cw[top]>tw/2&&!veto?`${c[win]} of ${ops.length} committee members say ${win} (${tally}), weighted by their track records. `:veto?`(${tally}) `:`No weighted majority (${tally}), so the committee says HOLD. `):"")+(pick[0].summary||""),
-    reasons:uniq(pick.flatMap(o=>(o.reasons||[]).slice(0,2))).slice(0,6),risks:uniq(ops.flatMap(o=>(o.risks||[]).slice(0,2))).slice(0,6),
-    bullCase:pick[0].bullCase,bearCase:(ops.find(o=>/risk/i.test(o.role))||pick[0]).bearCase,
+  const riskDiv=divs.find(d=>d.div.id==="risk"&&d.r[m]);
+  return {verdict:win,veto,tally:`${c.BUY} BUY · ${c.HOLD} HOLD · ${c.SELL} SELL`,n:ops.length,share:cw[win]/tw,
+    confidence:Math.round(100*cw[win]/tw),horizon:P[0]&&P[0].horizon,summary:P[0]&&P[0].summary||"",
+    reasons:uniq(P.flatMap(o=>(o.reasons||[]).slice(0,2))).slice(0,6),risks:uniq(dv.flatMap(o=>(o.risks||[]).slice(0,2))).slice(0,6),
+    bullCase:(dv.find(o=>o.verdict==="BUY")||P[0]||{}).bullCase,bearCase:(riskDiv&&riskDiv.r[m].bearCase)||(P[0]||{}).bearCase,
     levels:{entry:med("entry"),stop:med("stop"),target:med("target")},
-    positionAdvice:(ops.find(o=>/risk/i.test(o.role)&&o.positionAdvice)||pick.find(o=>o.positionAdvice)||{}).positionAdvice||""};
+    positionAdvice:(divs.find(d=>d.div.id==="wealth"&&d.r[m]&&d.r[m].positionAdvice)||divs.find(d=>d.r[m]&&d.r[m].positionAdvice)||{r:{[m]:{}}}).r[m].positionAdvice||""};
+}
+function decide(m,V,C){
+  if(!V&&!(C&&V3(C.verdict)))return null;
+  const head=V?`Committee vote: ${V.tally}${V.n?` across ${V.n} members`:""}, weighted by track record → ${V.verdict}.`:"";
+  if(!C||!V3(C.verdict)){if(!V)return null;return {...V,summary:(V.veto&&V.verdict==="HOLD"?"The Chief Risk Officer vetoed the BUY. ":"")+head+" "+V.summary,decidedBy:"weighted vote"}}
+  let v=C.verdict,note="";
+  if(v==="BUY"&&V&&V.veto){v="HOLD";note="The Chief Investment Officer said BUY, but the Chief Risk Officer vetoed it. "}
+  else if(V&&((v==="BUY"&&V.verdict==="SELL")||(v==="SELL"&&V.verdict==="BUY"))){v="HOLD";note=`The Chief Investment Officer said ${C.verdict} but the committee voted ${V.verdict}. When they clash, stay out. `}
+  const lv=C.levels||{};
+  return {verdict:v,confidence:num(C.confidence)??(V&&V.confidence),horizon:C.horizon||(V&&V.horizon),decidedBy:"Chief Investment Officer",
+    summary:note+(C.summary||"")+(head?" "+head:""),rationale:C.rationale||"",dissent:C.dissent||"",
+    reasons:(Array.isArray(C.reasons)&&C.reasons.length?C.reasons:V&&V.reasons)||[],risks:(Array.isArray(C.risks)&&C.risks.length?C.risks:V&&V.risks)||[],
+    bullCase:C.bullCase||(V&&V.bullCase),bearCase:C.bearCase||(V&&V.bearCase),
+    levels:{entry:num(lv.entry)??(V&&V.levels.entry),stop:num(lv.stop)??(V&&V.levels.stop),target:num(lv.target)??(V&&V.levels.target)},
+    positionAdvice:C.positionAdvice||(V&&V.positionAdvice)||""};
 }
 
 /* ---------- alerts ---------- */
@@ -743,7 +796,7 @@ function buildSample(){
     if(r.sources&&r.sources.length&&v&&typeof v==="object"){v.sources=[...(Array.isArray(v.sources)?v.sources:[]),...r.sources].slice(0,20)}return v};
 }
 function renderAgents(){
-  $("agentCfg").innerHTML=Object.keys(PROV).map(id=>`<div class="agent"><b>${PROV[id].name}</b> <small>· ${esc(DESKS.filter(d=>d.prov===id).map(d=>d.name).join(" + "))} · ${PROV[id].note} <a href="${PROV[id].keyUrl}" target="_blank" rel="noopener">Get a free key</a></small>
+  $("agentCfg").innerHTML=Object.keys(PROV).map(id=>`<div class="agent"><b>${PROV[id].name}</b> <small>· ${esc(DIVISIONS.filter(d=>d.prov===id).map(d=>d.name).join(" + ")+(id==="gemini"?" + Chief Investment Officer":""))} · ${PROV[id].note} <a href="${PROV[id].keyUrl}" target="_blank" rel="noopener">Get a free key</a></small>
     <div class="form"><div><label for="k_${id}">API key</label><input id="k_${id}" data-k="${id}" type="password" autocomplete="off" value="${esc(S.keys[id])}"></div>
     <div><label for="m_${id}">Model</label><select id="m_${id}" data-m="${id}"><option value="${esc(S.models[id])}">${esc(S.models[id]||"Add a key first")}</option></select></div></div>
     <p class="mute" id="st_${id}">${S.keys[id]?(S.models[id]?"Ready.":"Checking…"):"Not added."}</p></div>`).join("");
@@ -1024,6 +1077,41 @@ $("lMetal").onchange=()=>{const m=$("lMetal").value,c=S.sample?null:num(S.data[m
 
 function renderPro(){renderJournal();renderTrack();renderLevels();prefillTrade()}
 
+function renderOrg(){
+  const T=(S.ai&&S.ai.team)||[];if(!T.length)return "";
+  const rel=deskRel(),m=S.metal,order=["Executive committee","Global Research","Global Markets (Sales & Trading)","Risk & Control","Asset & Wealth Management","Core committee"];
+  const row=t=>{const o=t[m],v=o&&V3(o.verdict)?o.verdict:null,rr=rel[t.desk];
+    return `<div class="agent"><b>${esc(t.role)}</b> <small>${t.name?esc(t.name)+" · "+esc(t.model||""):"runs in the app"}${rr&&rr.n?` · record ${rr.ok}/${rr.n} right`:""}</small><br>${v?`<b style="color:${COL[v]}">${v}</b> ${num(o.confidence)!=null?Math.round(num(o.confidence))+"%":""} · ${esc(o.summary||"")}`:`<span class="err">${esc(t.err||"No answer")}</span>`}</div>`};
+  const Q=quant(m),model=Q&&Q.reliable?{desk:"model",role:"In-house learning model",division:"Global Markets (Sales & Trading)",[m]:{verdict:qVerdict(Q),confidence:Math.round(Math.abs(Q.p-.5)*200),summary:`${Math.round(Q.p*100)}% chance of a rise in 10 days; right ${Math.round(Q.acc*100)}% of the time on unseen days.`}}:null;
+  const all=model?[...T,model]:T;
+  return "<h3>The organisation's votes</h3>"+order.filter(d=>all.some(t=>t.division===d)).map(d=>{
+    const ms=all.filter(t=>t.division===d),dv=(S.ai.divs||[]).find(x=>x.name===d),dvm=dv&&dv[m];
+    const c={BUY:0,HOLD:0,SELL:0};ms.forEach(t=>{if(t[m]&&V3(t[m].verdict))c[t[m].verdict]++});
+    const head=dvm&&V3(dvm.verdict)?`<b style="color:${COL[dvm.verdict]}">${dvm.verdict}</b>`:d==="Executive committee"&&ms[0][m]?`<b style="color:${COL[ms[0][m].verdict]}">${ms[0][m].verdict}</b>`:"";
+    return `<details class="div"${d==="Executive committee"?" open":""}><summary><b>${esc(d)}</b> ${head} <small>${c.BUY} BUY · ${c.HOLD} HOLD · ${c.SELL} SELL</small></summary>${dvm&&dvm.summary?`<p class="mute" style="margin:6px 0">${esc(dvm.summary)}</p>`:""}${ms.map(row).join("")}</details>`}).join("");
+}
+function renderControl(A){
+  const el=$("ctrl");if(!el)return;
+  if(!A){el.innerHTML='<p class="mute">Waiting for prices.</p>';return}
+  const T=A.T,D=S.data,acc=S.set.acc,inv=["gold","silver"].reduce((a,m)=>a+holdings(m).invested,0),val=["gold","silver"].reduce((a,m)=>a+(holdings(m).value||holdings(m).invested),0);
+  const free=acc-inv,cost=A.final==="BUY"?A.units*A.entry:0;
+  const ck=(ok,txt)=>`<li><b style="color:${ok===true?"var(--buy)":ok===false?"var(--sell)":"var(--hold)"}">${ok===true?"PASS":ok===false?"FAIL":"WATCH"}</b> ${esc(txt)}</li>`;
+  const conc=["gold","silver"].map(m=>({m,v:holdings(m).value||0})).find(x=>x.v>acc*.6);
+  const comp=[ck(cost<=free+1e-6,cost?`1:1 rule: this BUY costs ${fmt(cost,0)} USD and you have ${fmt(free,0)} USD of cash.`:`1:1 rule: no new purchase is planned. Cash available ${fmt(free,0)} USD.`),
+    ck(A.riskAmt<=acc*S.set.risk/100+1,`Risk per trade: ${fmt(A.riskAmt,0)} USD, limit ${S.set.risk}% of the account (${fmt(acc*S.set.risk/100,0)} USD).`),
+    ck(T.soon?null:true,T.soon?`Event blackout: ${T.soon.name} is within 24 hours. No new entries.`:"No high-impact event in the next 24 hours."),
+    ck(T.fridayLate?null:true,T.fridayLate?"Late Friday: avoid opening positions over the weekend.":"No weekend-gap restriction right now."),
+    ck(S.sample?false:T.age>12?false:true,S.sample?"Data: sample numbers only. Do not trade on them.":T.age>12?`Data is ${Math.round(T.age)} hours old. Refresh before trading.`:"Data is fresh."),
+    ck(conc?null:true,conc?`Concentration: ${conc.m} is more than 60% of your account.`:"No single metal is over 60% of the account.")].join("");
+  const Q={gold:quant("gold"),silver:quant("silver")},rel=deskRel(),tot=Object.values(rel).reduce((a,r)=>({ok:a.ok+r.ok,n:a.n+r.n}),{ok:0,n:0});
+  const srcs=(D.sources||[]).length,news=(D.news||[]).length,ag=agents().length,cl=(()=>{try{return cloudAt?Math.round((Date.now()-new Date(cloudAt))/6e4):null}catch(e){return null}})();
+  el.innerHTML=`<h3>Compliance</h3><ul class="chk-l">${comp}</ul>
+  <h3>Treasury</h3><div class="grid"><div class="kv"><b>${fmt(acc,0)}</b><span>Account, USD</span></div><div class="kv"><b>${fmt(inv,0)}</b><span>Invested in metals (cost)</span></div><div class="kv"><b>${fmt(free,0)}</b><span>Cash available</span></div><div class="kv"><b>${acc?Math.round(val/acc*100):0}%</b><span>Of account in metals now</span></div></div>
+  <h3>Model validation & audit</h3><ul>${["gold","silver"].map(m=>`<li>${m==="gold"?"Gold":"Silver"} learning model: ${Q[m]?`right ${Math.round(Q[m].acc*100)}% on unseen days vs ${Math.round(Math.max(Q[m].base,1-Q[m].base)*100)}% baseline, ${Q[m].reliable?"<b style=\"color:var(--buy)\">approved</b>":"<b style=\"color:var(--sell)\">suspended</b>"}`:"not enough history yet"}</li>`).join("")}
+  <li>Committee record: ${tot.n?`${tot.ok} of ${tot.n} BUY/SELL calls right after 7 days (${Math.round(tot.ok/tot.n*100)}%)`:"builds up after the first week of votes"}</li><li>Rules engine: ${A.lowData?"<b style=\"color:var(--sell)\">too much data missing, forced to HOLD</b>":`${Math.round(A.used||0)}% of its inputs available`}</li></ul>
+  <h3>Operations & technology</h3><ul><li>Prices as of ${esc(new Date(D.asOf).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"}))} from ${srcs} source${srcs===1?"":"s"}; ${news} headlines scanned in.</li><li>AI providers connected: ${ag} of 3.</li><li>24/7 cloud checker: ${cl==null?"no results seen":cl<90?`last ran ${cl} min ago`:`last ran ${Math.round(cl/60)} h ago`}.</li></ul>`;
+}
+
 /* ---------- in-house learning model ---------- */
 const QM={};
 function qFeat(c,h,l,i){
@@ -1223,7 +1311,7 @@ try{matchMedia("(prefers-color-scheme: light)").addEventListener("change",applyT
 applyTheme();
 
 /* ---------- app shell: tabs, badge, updates ---------- */
-const VERSION="2026.12.17.1";
+const VERSION="2026.12.17.2";
 function go(t){
   if(!document.querySelector(`.tab[data-tab="${t}"]`))t="home";
   document.querySelectorAll(".tab").forEach(e=>e.hidden=e.dataset.tab!==t);
