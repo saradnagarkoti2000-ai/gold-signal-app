@@ -48,6 +48,56 @@ The AI team is organised like a top-tier investment bank:
 - **Worldwide news scan:** headlines from the GDELT global news database, scored for their effect on metals.
 - **AI usage:** Full mode makes 5 AI calls per check (4 divisions + CIO). If you hit free limits, choose **More → Settings → AI committee → Lean** (one division per key, no CIO).
 
+## Auto-trading bot (Capital.com)
+
+The cloud checker can trade for you on Capital.com every 15 minutes while the market is open, with your phone off.
+
+### Before you start
+- **Start on the demo account.** The bot uses your Capital.com demo account unless you set `BOT_LIVE` to `true`. Run it on demo for at least 2–4 weeks and check its results first.
+- Capital.com gold and silver are **CFDs**. Overnight funding fees apply to positions held past the daily cut-off.
+- The bot never uses more than 1:1: total gold + silver exposure is capped at your account equity, so a fall can't trigger a margin close-out. It also sets commodities leverage to the lowest your account allows.
+- The bot uses the same signals as the app. No signal is certain and the bot can lose money.
+
+### 1. Create a Capital.com API key
+In the Capital.com web platform: **Settings → API integrations → Generate new key**. Turn on two-factor authentication first if asked. Set a **custom password** for the key: that's the password the bot logs in with. Create the key in the same mode (demo or live) you want the bot to use.
+
+### 2. Add 3 secrets on GitHub
+Repository → **Settings → Secrets and variables → Actions → New repository secret**:
+- `CAPITAL_API_KEY`: the API key
+- `CAPITAL_IDENTIFIER`: your Capital.com login email
+- `CAPITAL_PASSWORD`: the key's custom password
+
+Telegram (`TELEGRAM_TOKEN`, `TELEGRAM_CHAT`) is strongly recommended: it's how the bot reports every trade and takes your commands.
+
+### 3. Switch it on with variables
+Same page → **Variables** tab → **New repository variable**:
+
+| Variable | Value | Default if not set |
+|---|---|---|
+| `BOT_ENABLED` | `true` to trade, `false` to switch off | off |
+| `BOT_LIVE` | `true` for real money | demo |
+| `BOT_RISK_PCT` | % of equity lost if a stop is hit (0.1–5) | 1 |
+| `BOT_MAX_EXPOSURE` | share of equity in metals (0.1–1, never above 1) | 1 |
+| `BOT_MAX_TRADES_DAY` | new trades per day | 4 |
+| `BOT_MAX_DAILY_LOSS_PCT` | stop new trades after this loss in a day | 3 |
+| `BOT_CONFIRM_RUNS` | checks in a row a BUY must hold | 2 |
+| `BOT_METALS` | `gold,silver`, `gold` or `silver` | both |
+| `BOT_EPIC_GOLD` / `BOT_EPIC_SILVER` | Capital.com market codes | GOLD / SILVER |
+
+On the first run the bot sends a Telegram message with each market's minimum size and how many ounces 1 unit is. Check these match what you see in the Capital.com app.
+
+### How it trades
+- Buys only after the final signal says BUY on 2 checks in a row. If the plan says "buy on a dip", it places a limit order at the dip price, valid 24 hours.
+- Every trade gets a stop-loss and a target at Capital.com, so they work even if GitHub is down. The stop moves to break-even at +1.5 ATR and trails 2 ATR behind the price from +3 ATR.
+- Closes the metal when the signal turns SELL, and cancels waiting orders when BUY fades. It never goes short.
+- No new trades: when paused, after the daily loss limit, after the daily trade limit, for 4 hours after a losing trade, within 24 hours of a high-impact event, or late on Friday.
+
+### Control it from Telegram
+`/status` · `/pause` · `/resume` · `/closeall` (closes everything, then pauses) · `/help`. Commands are read at each check, so replies take up to 15 minutes. To switch the bot off completely, set `BOT_ENABLED` to `false`.
+
+### Privacy
+Your repository is public, so the bot writes no balances or trade details to GitHub. Details go only to your Telegram chat, and the bot's memory is stored encrypted with your Capital.com secrets.
+
 ## Good to know
 - Your keys are stored only in that browser, on that device. Never share the file after you've added keys to it. The keys are saved in the browser, not in the file, so the file itself is safe to share.
 - Free tiers have daily limits. Each check is 1 search by Gemini plus 1 call per agent. Checking every 1 hour stays well within the free limits.

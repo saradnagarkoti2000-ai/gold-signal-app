@@ -4,6 +4,7 @@
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
+import { runBot } from "./bot.mjs";
 
 const env = process.env;
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
@@ -105,7 +106,9 @@ const now = new Date(), d = now.getUTCDay(), h = now.getUTCHours() + now.getUTCM
 const state = readJSON("state.json", {}), latest = readJSON("latest.json", {});
 if (d === 6 || (d === 0 && h < 22.9) || (d === 5 && h >= 22)) {
   log("Market closed; skipping.");
-  writeJSON("latest.json", { ...latest, at: now.toISOString(), skipped: true, note: "Market closed. Checks resume when it reopens on Sunday 23:00 UTC." });
+  let bot = null; try { bot = await runBot({ env, res: null, state, DATA, log, telegram, closed: true }); } catch (e) { log("bot crashed"); }
+  writeJSON("latest.json", { ...latest, at: now.toISOString(), skipped: true, bot: bot || latest.bot || null, note: "Market closed. Checks resume when it reopens on Sunday 23:00 UTC." });
+  writeJSON("state.json", state);
   process.exit(0);
 }
 
@@ -179,10 +182,13 @@ if (state.lastBrief !== today && now.getUTCHours() >= 6 && d >= 1 && d <= 5) {
 
 if (sent.length) await telegram("Gold & silver signals\n\n" + sent.join("\n\n") + "\n\nNot financial advice. Always use the stop-loss.");
 
+let bot = null;
+try { bot = await runBot({ env, res, state, DATA, log, telegram, closed: false }); } catch (e) { log("bot crashed"); }
+
 const at = now.toISOString();
-writeJSON("latest.json", { at, data: res.data, ai: res.ai, signals: res.signals, plans: res.plans, history: history.slice(0, 60), aiHist: (res.aiHist || []).slice(0, 400),
+writeJSON("latest.json", { at, data: res.data, ai: res.ai, signals: res.signals, plans: res.plans, history: history.slice(0, 60), aiHist: (res.aiHist || []).slice(0, 400), bot,
   note: [res.searched ? "News and macro refreshed." : searchDue ? `News search unavailable (${res.srchErr}).` : "News reused from the last 3 hours.",
          res.ranAgents ? "AI agents voted." : "AI agents' last vote reused.", res.agentNote].filter(Boolean).join(" ") });
 writeJSON("state.json", { signals: Object.fromEntries(Object.entries(res.signals).map(([m, v]) => [m, v.signal])), rules: res.rules,
-  lastSearch: res.searched ? at : state.lastSearch || null, lastAgents: res.ranAgents ? at : state.lastAgents || null, lastRun: at, lastBrief: state.lastBrief || null, history: history.slice(0, 60), aiHist: (res.aiHist || []).slice(0, 400) });
+  lastSearch: res.searched ? at : state.lastSearch || null, lastAgents: res.ranAgents ? at : state.lastAgents || null, lastRun: at, lastBrief: state.lastBrief || null, history: history.slice(0, 60), aiHist: (res.aiHist || []).slice(0, 400), bot: state.bot || {} });
 log("Signals:", JSON.stringify(res.signals), "| alerts sent:", sent.length);

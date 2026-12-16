@@ -2,7 +2,7 @@ name: 24/7 signal checker
 
 on:
   schedule:
-    - cron: "*/30 * * * *"
+    - cron: "*/15 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -29,6 +29,7 @@ jobs:
           if git fetch --depth=1 origin data 2>/dev/null; then
             git show origin/data:state.json > data/state.json 2>/dev/null || true
             git show origin/data:latest.json > data/latest.json 2>/dev/null || true
+            git show origin/data:bot.enc > data/bot.enc 2>/dev/null || true
           fi
 
       - name: Install headless browser driver
@@ -43,6 +44,19 @@ jobs:
           TWELVEDATA_KEY: ${{ secrets.TWELVEDATA_KEY }}
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT: ${{ secrets.TELEGRAM_CHAT }}
+          CAPITAL_API_KEY: ${{ secrets.CAPITAL_API_KEY }}
+          CAPITAL_IDENTIFIER: ${{ secrets.CAPITAL_IDENTIFIER }}
+          CAPITAL_PASSWORD: ${{ secrets.CAPITAL_PASSWORD }}
+          BOT_ENABLED: ${{ vars.BOT_ENABLED }}
+          BOT_LIVE: ${{ vars.BOT_LIVE }}
+          BOT_RISK_PCT: ${{ vars.BOT_RISK_PCT }}
+          BOT_MAX_EXPOSURE: ${{ vars.BOT_MAX_EXPOSURE }}
+          BOT_MAX_TRADES_DAY: ${{ vars.BOT_MAX_TRADES_DAY }}
+          BOT_MAX_DAILY_LOSS_PCT: ${{ vars.BOT_MAX_DAILY_LOSS_PCT }}
+          BOT_CONFIRM_RUNS: ${{ vars.BOT_CONFIRM_RUNS }}
+          BOT_METALS: ${{ vars.BOT_METALS }}
+          BOT_EPIC_GOLD: ${{ vars.BOT_EPIC_GOLD }}
+          BOT_EPIC_SILVER: ${{ vars.BOT_EPIC_SILVER }}
         run: node cloud/run.mjs
 
       - name: Save results to the data branch
