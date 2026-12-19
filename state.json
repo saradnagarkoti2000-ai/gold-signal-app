@@ -1,0 +1,42 @@
+{
+ "signals": {
+  "gold": "SELL",
+  "silver": "SELL"
+ },
+ "rules": {
+  "gold": "SELL",
+  "silver": "SELL"
+ },
+ "lastSearch": null,
+ "lastAgents": null,
+ "lastRun": "2026-12-18T20:06:16.711Z",
+ "lastBrief": "2026-12-18",
+ "history": [
+  {
+   "metal": "silver",
+   "from": "none",
+   "to": "SELL",
+   "price": 41.983501,
+   "score": -58,
+   "why": "The AI has not decided yet, so the rules decide for now.",
+   "at": "2026-12-16T09:41:14.142Z",
+   "stop": 46.26965273052766,
+   "target": 36.840118923366795
+  },
+  {
+   "metal": "gold",
+   "from": "none",
+   "to": "SELL",
+   "price": 3660.409912,
+   "score": -59,
+   "why": "The AI has not decided yet, so the rules decide for now.",
+   "at": "2026-12-16T09:41:14.142Z",
+   "stop": 3929.844706070097,
+   "target": 3337.088159115884
+  }
+ ],
+ "aiHist": [],
+ "bot": {
+  "confirm": {}
+ }
+}
