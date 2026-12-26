@@ -1,0 +1,108 @@
+{
+ "signals": {
+  "gold": "SELL",
+  "silver": "SELL"
+ },
+ "rules": {
+  "gold": "SELL",
+  "silver": "SELL"
+ },
+ "lastSearch": null,
+ "lastAgents": null,
+ "lastRun": "2026-12-25T20:34:15.709Z",
+ "lastBrief": "2026-12-25",
+ "history": [
+  {
+   "metal": "silver",
+   "from": "HOLD",
+   "to": "SELL",
+   "price": 42.622002,
+   "score": -43,
+   "why": "The AI has not decided yet, so the rules decide for now.",
+   "at": "2026-12-25T07:28:09.617Z",
+   "stop": 46.40472558881348,
+   "target": 38.08273369342383
+  },
+  {
+   "metal": "silver",
+   "from": "SELL",
+   "to": "HOLD",
+   "price": 42.608501,
+   "score": -39,
+   "why": "The AI has not decided yet, so the rules decide for now.",
+   "at": "2026-12-24T15:03:06.626Z",
+   "stop": 38.72220633683698,
+   "target": 48.049313528428215
+  },
+  {
+   "metal": "silver",
+   "from": "HOLD",
+   "to": "SELL",
+   "price": 42.039001,
+   "score": -46,
+   "why": "The AI has not decided yet, so the rules decide for now.",
+   "at": "2026-12-21T19:31:43.597Z",
+   "stop": 46.36234364791721,
+   "target": 36.85098982249935
+  },
+  {
+   "metal": "gold",
+   "from": "HOLD",
+   "to": "SELL",
+   "price": 3616.530029,
+   "score": -50,
+   "why": "The AI has not decided yet, so the rules decide for now.",
+   "at": "2026-12-21T19:31:43.597Z",
+   "stop": 3881.6026536358286,
+   "target": 3298.4428794370056
+  },
+  {
+   "metal": "silver",
+   "from": "SELL",
+   "to": "HOLD",
+   "price": 43.281502,
+   "score": -29,
+   "why": "The AI has not decided yet, so the rules decide for now.",
+   "at": "2026-12-20T23:34:54.889Z",
+   "stop": 39.119052383611816,
+   "target": 49.10893146294347
+  },
+  {
+   "metal": "gold",
+   "from": "SELL",
+   "to": "HOLD",
+   "price": 3667.929932,
+   "score": -35,
+   "why": "The AI has not decided yet, so the rules decide for now.",
+   "at": "2026-12-20T23:34:54.889Z",
+   "stop": 3414.321584359149,
+   "target": 4022.981618697191
+  },
+  {
+   "metal": "silver",
+   "from": "none",
+   "to": "SELL",
+   "price": 41.983501,
+   "score": -58,
+   "why": "The AI has not decided yet, so the rules decide for now.",
+   "at": "2026-12-16T09:41:14.142Z",
+   "stop": 46.26965273052766,
+   "target": 36.840118923366795
+  },
+  {
+   "metal": "gold",
+   "from": "none",
+   "to": "SELL",
+   "price": 3660.409912,
+   "score": -59,
+   "why": "The AI has not decided yet, so the rules decide for now.",
+   "at": "2026-12-16T09:41:14.142Z",
+   "stop": 3929.844706070097,
+   "target": 3337.088159115884
+  }
+ ],
+ "aiHist": [],
+ "bot": {
+  "confirm": {}
+ }
+}
